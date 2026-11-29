@@ -1,8 +1,17 @@
 {
-    "LOADING_CONNECTING": "Connecting to bnbnav...",
-    "LOADING_DOWNLOADING": "Downloading map data...",
-    "LOADING_WORKING": "Building map...",
-    "PAGE_ERROR": "An error has occured.",
-    "PAGE_RELOAD": "Reload",
-    "COORDINATES": "x: {{x, number}}; z: {{z, number}}"
+  "LOADING_CONNECTING": "Connecting to bnbnav...",
+  "LOADING_DOWNLOADING": "Downloading map data...",
+  "LOADING_WORKING": "Building map...",
+  "PAGE_ERROR": "An error has occured.",
+  "PAGE_RELOAD": "Reload",
+  "COORDINATES": "x: {{x, number}}; z: {{z, number}}",
+  "LANG_CHANGE": "Change Language:",
+  "OK": "OK",
+  "SETTINGS": "Settings",
+  "CANCEL": "Cancel",
+  "THEME": "Appearance",
+  "THEME_SYSTEM": "System",
+  "THEME_LIGHT": "Light",
+  "THEME_DARK": "Dark",
+  "LANG_CHANGE_ERROR": "Unable to load this language's files. Please try again."
 }

@@ -15,9 +15,12 @@ const languageFiles = new Map(
     }),
 );
 
-const languages = [...languageFiles.keys()];
+export const languages = [...languageFiles.keys()].sort();
 
-console.log(languageFiles);
+i18next.on("languageChanged", (language) => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = i18next.dir(language);
+});
 
 export const i18nReady = i18next
     .use(initReactI18next)
@@ -34,9 +37,11 @@ export const i18nReady = i18next
     .init({
         supportedLngs: languages,
         fallbackLng: "en",
+        returnEmptyString: false,
         interpolation: { escapeValue: false },
         detection: {
             order: ["querystring", "localStorage", "navigator"],
+            caches: ["localStorage"],
         },
     });
 

@@ -32,7 +32,7 @@ export default function App() {
             },
         );
 
-        return () => controller.abort();
+        return () => { controller.abort(); };
     }, []);
 
     if (error !== null) {

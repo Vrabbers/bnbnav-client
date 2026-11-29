@@ -19,7 +19,7 @@ export class RenderBin {
         this.buffer = null;
     }
 
-    renderToBuffer(ms: MapService) {
+    renderToBuffer(ms: MapService, roadColor: string) {
         const canvas = new OffscreenCanvas(
             BASE_GRID_SIDE_LENGTH,
             BASE_GRID_SIDE_LENGTH,
@@ -40,7 +40,7 @@ export class RenderBin {
         ctx.translate(-x, -y);
 
         ctx.lineWidth = 5;
-        ctx.strokeStyle = "black";
+        ctx.strokeStyle = roadColor;
 
         for (const { entry } of ms.edgeTree.search(searchRect)) {
             this.isEmpty = false;

@@ -1,6 +1,15 @@
 {
-    "LOADING_CONNECTING": "Conectando ao bnbnav...",
-    "LOADING_DOWNLOADING": "Carregando dados do mapa...",
-    "LOADING_WORKING": "Construindo mapa...",
-    "COORDINATES": "x: {{x, number}}; z: {{z, number}}"
+  "LOADING_CONNECTING": "Conectando ao bnbnav...",
+  "LOADING_DOWNLOADING": "Carregando dados do mapa...",
+  "LOADING_WORKING": "Construindo mapa...",
+  "COORDINATES": "x: {{x, number}}; z: {{z, number}}",
+  "LANG_CHANGE": "Mudar linguagem:",
+  "OK": "OK",
+  "SETTINGS": "Configurações",
+  "CANCEL": "Cancelar",
+  "THEME": "Aparência",
+  "THEME_SYSTEM": "Sistema",
+  "THEME_LIGHT": "Claro",
+  "THEME_DARK": "Escuro",
+  "LANG_CHANGE_ERROR": "Não foi possível carregar os arquivos deste idioma. Tente novamente."
 }

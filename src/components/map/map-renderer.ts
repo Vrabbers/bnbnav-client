@@ -31,6 +31,7 @@ export class MapRenderer {
     private gridWidth = 0;
     private gridHeight = 0;
     private frameId: number | null = null;
+    private roadColor = "black";
 
     constructor(
         canvas: HTMLCanvasElement,
@@ -51,16 +52,35 @@ export class MapRenderer {
         this.controller.connect(this.abortController.signal);
         this.canvasResizeObserver = new ResizeObserver(this.resizeCanvas.bind(this));
         this.canvasResizeObserver.observe(this.canvas);
+        this.refreshStyle();
         this.resizeCanvas();
     }
 
     dispose() {
+        this.clearBins();
         this.canvasResizeObserver.disconnect();
         this.abortController.abort();
         if (this.frameId !== null) {
             cancelAnimationFrame(this.frameId);
             this.frameId = null;
         }
+    }
+
+    private clearBins() {
+        for (const row of this.grid) {
+            for (const bin of row) {
+                bin?.buffer?.close();
+            }
+        }
+        this.grid = [];
+    }
+
+    refreshStyle() {
+        const style = getComputedStyle(this.canvas);
+        // Read a resolved CSS color; custom properties may still contain light-dark().
+        this.roadColor = style.color;
+        this.clearBins();
+        this.requestRender();
     }
 
     private update() {
@@ -96,6 +116,7 @@ export class MapRenderer {
                 a[y][x] = null;
             }
         }
+        this.clearBins();
         this.grid = a;
         this.gridHeight = yBins;
         this.gridWidth = xBins;
@@ -114,7 +135,6 @@ export class MapRenderer {
         const diff = vec2Sub(end, start);
         const first = vec2Mul(start, this.gridSideLength);
         const modX = modulo(start.x, this.gridWidth);
-        const correctedSideLength = this.gridSideLength + 1 / this.state.scale;
         let y = modulo(start.y, this.gridHeight);
         for (let j = 0; j < diff.y; j++) {
             let x = modX;
@@ -123,25 +143,18 @@ export class MapRenderer {
                 const xIndex = start.x + i;
                 const yIndex = start.y + j;
                 if (
-                    entry === null ||
-                    entry.xIndex !== xIndex ||
+                    entry?.xIndex !== xIndex ||
                     entry.yIndex !== yIndex ||
                     entry.length !== this.gridSideLength
                 ) {
+                    entry?.buffer?.close();
                     entry = new RenderBin(xIndex, yIndex, this.gridSideLength);
                     this.grid[y][x] = entry;
-                    entry.renderToBuffer(this.state.service);
+                    entry.renderToBuffer(this.state.service, this.roadColor);
                 }
 
                 if (!entry.isEmpty) {
-                    ctx.fillStyle = `rgb(${Math.floor((x * 127) / this.gridWidth + 127).toString()} ${Math.floor((y * 127) / this.gridHeight + 126).toString()} 255)`;
-                    ctx.fillRect(
-                        first.x + i * this.gridSideLength,
-                        first.y + j * this.gridSideLength,
-                        correctedSideLength,
-                        correctedSideLength,
-                    );
-                    ctx.fillStyle = "black";
+                    ctx.fillStyle = this.roadColor;
                     ctx.fillText(
                         `[${(entry.xIndex * this.gridSideLength).toString()},${(entry.yIndex * this.gridSideLength).toString()}]`,
                         first.x + i * this.gridSideLength,
@@ -163,6 +176,7 @@ export class MapRenderer {
 
         const fps = 1000 / dt;
         ctx.restore();
+        ctx.fillStyle = this.roadColor;
         ctx.fillText(
             `dt: ${dt.toString()} ms / fps: ${fps.toString()}`,
             24,
@@ -205,8 +219,6 @@ export class MapRenderer {
     }
 
     requestRender() {
-        if (this.frameId === null) {
-            this.frameId = requestAnimationFrame(this.renderCanvas.bind(this));
-        }
+        this.frameId ??= requestAnimationFrame(this.renderCanvas.bind(this));
     }
 }
