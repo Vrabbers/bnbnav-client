@@ -13,7 +13,7 @@ export default function App() {
     const [connectionStateMessage, setConnectionStateMessage] =
         useState("CONNECTING");
 
-    useErrorBoundary((e) => setError(e));
+    useErrorBoundary((e) => { setError(e) });
 
     useEffect(() => {
         const controller = new AbortController();

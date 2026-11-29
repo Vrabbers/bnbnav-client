@@ -24,7 +24,7 @@ export const i18nReady = i18next
     .use(LanguageDetector)
     // HACK: namespaces not supported, always assume default "translation" ns
     .use(
-        resourcesToBackend<string, string>((lang: string, _ns: string) => {
+        resourcesToBackend((lang: string, _ns: string) => {
             const languageFile = languageFiles.get(lang);
             if (!languageFile) throw new Error(`Missing translations: ${lang}`);
             const loader = loaders[languageFile];
