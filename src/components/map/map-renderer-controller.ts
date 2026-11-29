@@ -62,7 +62,8 @@ export class MapRendererController {
     private wheel(evt: WheelEvent) {
         evt.preventDefault();
 
-        const mousePos = vec2(evt.x, evt.y);
+        const { left, top } = this.canvas.getBoundingClientRect();
+        const mousePos = vec2(evt.clientX - left, evt.clientY - top);
         const zoomFactor =
             (-evt.deltaY * this.model.scale) / (evt.ctrlKey ? 100 : 1000);
         const newScale = this.model.scale + zoomFactor;

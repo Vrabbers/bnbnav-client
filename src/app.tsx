@@ -16,17 +16,23 @@ export default function App() {
     useErrorBoundary((e) => setError(e));
 
     useEffect(() => {
-        window.addEventListener("error", (e) => {
-            setError(e);
-        });
+        const controller = new AbortController();
+        const { signal } = controller;
+        window.addEventListener("error", setError, { signal });
 
-        MapService.connect(setError, setConnectionStateMessage).then(
-            setMapService,
+        MapService.connect(setError, setConnectionStateMessage, signal).then(
+            (service) => {
+                if (!signal.aborted) setMapService(service);
+            },
             (e: unknown) => {
+                if (signal.aborted) return;
+                controller.abort();
                 console.error("Error connecting to MapService: ", e);
                 setError(e);
             },
         );
+
+        return () => controller.abort();
     }, []);
 
     if (error !== null) {
