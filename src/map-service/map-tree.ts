@@ -62,7 +62,7 @@ export class MapTree<T> {
 
     static fromItems<T>(entries: Entry<T>[]): MapTree<T> {
         const tree = new MapTree<T>();
-        tree.root = bulkInsert<T>(entries);
+        if (entries.length > 0) tree.root = bulkInsert<T>(entries);
         return tree;
     }
 

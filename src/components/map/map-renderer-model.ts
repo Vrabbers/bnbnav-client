@@ -5,6 +5,9 @@ import { type Matrix3x2 } from "../../math/matrix3x2";
 import { vec2, type Vector2 } from "../../math/vector2";
 import * as vector2 from "../../math/vector2";
 
+export const MIN_MAP_SCALE = 0.15;
+export const MAX_MAP_SCALE = 8;
+
 export class MapRendererModel {
     pan: Vector2 = vec2(0, 0);
     scale = 1.5;
@@ -32,7 +35,7 @@ export class MapRendererModel {
     }
 
     zoomAt(point: Vector2, newScale: number) {
-        const clampedScale = clamp(newScale, 0.15, 8);
+        const clampedScale = clamp(newScale, MIN_MAP_SCALE, MAX_MAP_SCALE);
 
         if (clampedScale === this.scale) {
             return;

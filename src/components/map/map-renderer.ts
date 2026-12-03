@@ -1,5 +1,6 @@
 import type { MapService } from "../../map-service/map-service.ts";
 import { modulo } from "../../math/math-helpers.ts";
+import { rect, rectNormalize, rectTestIntersects, type Rectangle } from "../../math/rectangle";
 import {
     type Vector2,
     vec2,
@@ -11,7 +12,7 @@ import {
     vec2ToString,
 } from "../../math/vector2.ts";
 import { MapRendererController } from "./map-renderer-controller.ts";
-import { MapRendererModel } from "./map-renderer-model.ts";
+import { MapRendererModel, MIN_MAP_SCALE } from "./map-renderer-model.ts";
 import { RenderBin } from "./render-bin.ts";
 
 export const BASE_GRID_SIDE_LENGTH = 512;
@@ -27,11 +28,16 @@ export class MapRenderer {
     private height: number;
     private canvasResizeObserver: ResizeObserver;
     private grid: (RenderBin | null)[][] = [];
-    private gridSideLength = BASE_GRID_SIDE_LENGTH;
+    private readonly gridSideLength = BASE_GRID_SIDE_LENGTH;
     private gridWidth = 0;
     private gridHeight = 0;
     private frameId: number | null = null;
     private roadColor = "black";
+    private dprQuery: MediaQueryList | null = null;
+    private readonly onDprChange = () => {
+        this.watchDpr();
+        this.resizeCanvas();
+    };
 
     constructor(
         canvas: HTMLCanvasElement,
@@ -52,6 +58,7 @@ export class MapRenderer {
         this.controller.connect(this.abortController.signal);
         this.canvasResizeObserver = new ResizeObserver(this.resizeCanvas.bind(this));
         this.canvasResizeObserver.observe(this.canvas);
+        this.watchDpr();
         this.refreshStyle();
         this.resizeCanvas();
     }
@@ -59,6 +66,7 @@ export class MapRenderer {
     dispose() {
         this.clearBins();
         this.canvasResizeObserver.disconnect();
+        this.dprQuery?.removeEventListener("change", this.onDprChange);
         this.abortController.abort();
         if (this.frameId !== null) {
             cancelAnimationFrame(this.frameId);
@@ -69,18 +77,40 @@ export class MapRenderer {
     private clearBins() {
         for (const row of this.grid) {
             for (const bin of row) {
-                bin?.buffer?.close();
+                bin?.clearBuffer();
             }
         }
         this.grid = [];
+        this.gridWidth = 0;
+        this.gridHeight = 0;
     }
 
     refreshStyle() {
         const style = getComputedStyle(this.canvas);
         // Read a resolved CSS color; custom properties may still contain light-dark().
         this.roadColor = style.color;
-        this.clearBins();
+        for (const row of this.grid) {
+            for (const bin of row) bin?.clearBuffer();
+        }
         this.requestRender();
+    }
+
+    // Call after updating map data and its spatial index. For moves/removals,
+    // include the old bounds as well as the new ones.
+    invalidate(bounds: Rectangle) {
+        const dirty = rectNormalize(bounds);
+        for (const row of this.grid) {
+            for (const bin of row) {
+                if (bin && rectTestIntersects(bin.searchBounds, dirty)) bin.invalidate();
+            }
+        }
+        this.requestRender();
+    }
+
+    private watchDpr() {
+        this.dprQuery?.removeEventListener("change", this.onDprChange);
+        this.dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio.toString()}dppx)`);
+        this.dprQuery.addEventListener("change", this.onDprChange);
     }
 
     private update() {
@@ -88,27 +118,14 @@ export class MapRenderer {
         this.requestRender();
         this.onPositionChange(center);
     }
-    
+
     private resizeGrid() {
-        const log2Scale = Math.ceil(Math.log2(this.state.scale));
-        const newSideLength = BASE_GRID_SIDE_LENGTH * 2 ** -log2Scale;
-        if (newSideLength != this.gridSideLength) {
-            this.gridSideLength = newSideLength;
-        }
-
-        const xb = Math.ceil(
-            this.width / this.state.scale / this.gridSideLength,
-        );
-        const yb = Math.ceil(
-            this.height / this.state.scale / this.gridSideLength,
-        );
-
-        if (this.grid.length >= xb + 1 && this.grid[0].length >= yb + 1) {
+        const xBins = Math.max(2, Math.ceil(this.width / MIN_MAP_SCALE / this.gridSideLength) + 1) * 2;
+        const yBins = Math.max(2, Math.ceil(this.height / MIN_MAP_SCALE / this.gridSideLength) + 1) * 2;
+        if (this.gridWidth === xBins && this.gridHeight === yBins) {
             return;
         }
 
-        const xBins = xb * 2;
-        const yBins = yb * 2;
         const a: (RenderBin | null)[][] = [];
         for (let y = 0; y < yBins; y++) {
             a[y] = [];
@@ -116,7 +133,15 @@ export class MapRenderer {
                 a[y][x] = null;
             }
         }
-        this.clearBins();
+        for (const row of this.grid) {
+            for (const bin of row) {
+                if (!bin) continue;
+                const x = modulo(bin.xIndex, xBins);
+                const y = modulo(bin.yIndex, yBins);
+                a[y][x]?.clearBuffer();
+                a[y][x] = bin;
+            }
+        }
         this.grid = a;
         this.gridHeight = yBins;
         this.gridWidth = xBins;
@@ -130,6 +155,16 @@ export class MapRenderer {
 
         const topLeft = this.state.toWorld(vec2(0, 0));
         const bottomRight = this.state.toWorld(vec2(this.width, this.height));
+        const view = rect(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y);
+
+        // Geometry capacity covers the minimum zoom. Keep only visible rasters
+        // so panning at high zoom cannot fill that grid with large bitmaps.
+        for (const row of this.grid) {
+            for (const bin of row) {
+                if (bin?.buffer && !rectTestIntersects(bin.bounds, view)) bin.clearBuffer();
+            }
+        }
+
         const start = vec2Floor(vec2Div(topLeft, this.gridSideLength));
         const end = vec2Ceil(vec2Div(bottomRight, this.gridSideLength));
         const diff = vec2Sub(end, start);
@@ -147,11 +182,15 @@ export class MapRenderer {
                     entry.yIndex !== yIndex ||
                     entry.length !== this.gridSideLength
                 ) {
-                    entry?.buffer?.close();
+                    entry?.clearBuffer();
                     entry = new RenderBin(xIndex, yIndex, this.gridSideLength);
                     this.grid[y][x] = entry;
-                    entry.renderToBuffer(this.state.service, this.roadColor);
                 }
+                entry.renderToBuffer(
+                    this.state.service,
+                    this.roadColor,
+                    this.state.scale * window.devicePixelRatio,
+                );
 
                 if (!entry.isEmpty) {
                     ctx.fillStyle = this.roadColor;

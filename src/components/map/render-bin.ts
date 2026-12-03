@@ -1,62 +1,124 @@
-import type { MapService } from "../../map-service/map-service";
-import { rect, rectExpand } from "../../math/rectangle";
-import { BASE_GRID_SIDE_LENGTH } from "./map-renderer";
+import type { MapNodeId, MapService, RoadId } from "../../map-service/map-service";
+import { rect, rectExpand, type Rectangle } from "../../math/rectangle";
+
+export const ROAD_WIDTH = 5;
 
 export class RenderBin {
-    xIndex: number;
-    yIndex: number;
-    length: number;
-    isValid: boolean;
-    isEmpty: boolean;
-    buffer: ImageBitmap | null;
+    isValid = false;
+    isEmpty = true;
+    buffer: ImageBitmap | null = null;
+    private geometry: Path2D | null = null;
+    private rasterSize = 0;
+    private roadColor = "";
+    readonly xIndex: number;
+    readonly yIndex: number;
+    readonly length: number;
 
-    constructor(x: number, z: number, size: number) {
-        this.xIndex = x;
-        this.yIndex = z;
-        this.length = size;
-        this.isValid = false;
-        this.isEmpty = true;
-        this.buffer = null;
+    constructor(xIndex: number, yIndex: number, length: number) {
+        this.xIndex = xIndex;
+        this.yIndex = yIndex;
+        this.length = length;
     }
 
-    renderToBuffer(ms: MapService, roadColor: string) {
-        const canvas = new OffscreenCanvas(
-            BASE_GRID_SIDE_LENGTH,
-            BASE_GRID_SIDE_LENGTH,
-        );
-        const ctx = canvas.getContext("2d")!;
-
+    get bounds(): Rectangle {
         const x = this.xIndex * this.length;
         const y = this.yIndex * this.length;
+        return rect(x, y, x + this.length, y + this.length);
+    }
 
-        const scale = BASE_GRID_SIDE_LENGTH / this.length;
+    // Round caps and joins extend at most half the world-space stroke width.
+    get searchBounds(): Rectangle {
+        return rectExpand(this.bounds, ROAD_WIDTH / 2);
+    }
 
-        const searchRect = rectExpand(
-            rect(x, y, x + this.length, y + this.length),
-            5 * scale,
-        );
+    invalidate() {
+        this.isValid = false;
+        this.geometry = null;
+        this.isEmpty = true;
+        this.clearBuffer();
+    }
 
-        ctx.scale(scale, scale);
-        ctx.translate(-x, -y);
+    clearBuffer() {
+        this.buffer?.close();
+        this.buffer = null;
+        this.rasterSize = 0;
+    }
 
-        ctx.lineWidth = 5;
-        ctx.strokeStyle = roadColor;
+    private buildGeometry(ms: MapService) {
+        this.invalidate();
+        const path = new Path2D();
+        const roads = new Map<RoadId, Map<MapNodeId, Set<MapNodeId>>>();
 
-        for (const { entry } of ms.edgeTree.search(searchRect)) {
-            this.isEmpty = false;
+        for (const { entry } of ms.edgeTree.search(this.searchBounds)) {
             const edge = ms.edges.get(entry)!;
-            const n1 = ms.nodes.get(edge.node1)!;
-            const n2 = ms.nodes.get(edge.node2)!;
-            ctx.beginPath();
-            ctx.moveTo(n1.x, n1.z);
-            ctx.lineTo(n2.x, n2.z);
-            ctx.stroke();
+            let neighbors = roads.get(edge.road);
+
+            if (!neighbors) {
+                neighbors = new Map();
+                roads.set(edge.road, neighbors);
+            }
+
+            for (const [a, b] of [[edge.node1, edge.node2], [edge.node2, edge.node1]]) {
+                if (!neighbors.has(a)) neighbors.set(a, new Set());
+                neighbors.get(a)!.add(b);
+            }
+
+            this.isEmpty = false;
         }
 
+        const x = this.bounds.left;
+        const y = this.bounds.top;
+        for (const neighbors of roads.values()) {
+            const degrees = new Map([...neighbors].map(([id, next]) => [id, next.size]));
+            const trace = (start: MapNodeId, next: MapNodeId) => {
+                const node = ms.nodes.get(start)!;
+                path.moveTo(node.x - x, node.z - y);
+                let current = start;
+                while (true) {
+                    neighbors.get(current)!.delete(next);
+                    neighbors.get(next)!.delete(current);
+                    const node = ms.nodes.get(next)!;
+                    path.lineTo(node.x - x, node.z - y);
+                    current = next;
+                    if (current === start) {
+                        path.closePath();
+                        break;
+                    }
+                    if (degrees.get(current) !== 2 || neighbors.get(current)!.size === 0) break;
+                    next = neighbors.get(current)!.values().next().value!;
+                }
+            };
+            // Stop at junctions; then consume any remaining closed loops.
+            for (const [id, next] of neighbors) {
+                if (degrees.get(id) === 2) continue;
+                for (const other of next) trace(id, other);
+            }
+            for (const [id, next] of neighbors) {
+                for (const other of next) trace(id, other);
+            }
+        }
+        this.geometry = path;
         this.isValid = true;
+    }
 
-        if (!this.isEmpty) {
-            this.buffer = canvas.transferToImageBitmap();
-        }
+    renderToBuffer(ms: MapService, roadColor: string, pixelsPerWorldUnit: number) {
+        if (!this.isValid) this.buildGeometry(ms);
+        if (this.isEmpty) return;
+
+        const size = Math.ceil(this.length * pixelsPerWorldUnit);
+        if (this.buffer && this.rasterSize === size && this.roadColor === roadColor) return;
+
+        this.clearBuffer();
+        const canvas = new OffscreenCanvas(size, size);
+        const ctx = canvas.getContext("2d")!;
+        ctx.scale(size / this.length, size / this.length);
+        ctx.lineWidth = ROAD_WIDTH;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = roadColor;
+        ctx.stroke(this.geometry!);
+        this.buffer = canvas.transferToImageBitmap();
+        this.rasterSize = size;
+        this.roadColor = roadColor;
     }
 }
