@@ -4,14 +4,14 @@ export type Theme = "light" | "dark";
 export type ThemePreference = Theme | "system";
 
 const savedTheme = localStorage.getItem("bnbnav-theme");
-export const theme = signal<ThemePreference>(
-    savedTheme === "light" || savedTheme === "dark" ? savedTheme : "system",
-);
+export const theme = signal<ThemePreference>(savedTheme === "light" || savedTheme === "dark" ? savedTheme : "system");
 
 const systemPreference = matchMedia("(prefers-color-scheme: dark)");
 const systemTheme = signal<Theme>(systemPreference.matches ? "dark" : "light");
 export const effectiveTheme = computed(() => {
-    if (theme.value === "system") return systemTheme.value;
+    if (theme.value === "system") {
+        return systemTheme.value;
+    }
     return theme.value;
 });
 

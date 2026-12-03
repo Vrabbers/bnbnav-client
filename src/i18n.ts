@@ -3,10 +3,7 @@ import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 import resourcesToBackend from "i18next-resources-to-backend";
 
-const loaders = import.meta.glob<Record<string, string>>(
-    "./assets/locales/*/translation.json",
-    { import: "default" },
-);
+const loaders = import.meta.glob<Record<string, string>>("./assets/locales/*/translation.json", { import: "default" });
 
 const languageFiles = new Map(
     Object.keys(loaders).map((path) => {
@@ -29,7 +26,9 @@ export const i18nReady = i18next
     .use(
         resourcesToBackend((lang: string, _ns: string) => {
             const languageFile = languageFiles.get(lang);
-            if (!languageFile) throw new Error(`Missing translations: ${lang}`);
+            if (!languageFile) {
+                throw new Error(`Missing translations: ${lang}`);
+            }
             const loader = loaders[languageFile];
             return loader();
         }),

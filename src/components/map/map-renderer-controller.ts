@@ -11,11 +11,7 @@ export class MapRendererController {
     private panFirstMouse: Vector2 = vec2(0, 0);
     private panFirstPan: Vector2 = vec2(0, 0);
 
-    constructor(
-        canvas: HTMLCanvasElement,
-        state: MapRendererModel,
-        update: () => void,
-    ) {
+    constructor(canvas: HTMLCanvasElement, state: MapRendererModel, update: () => void) {
         this.canvas = canvas;
         this.model = state;
         this.update = update;
@@ -28,10 +24,10 @@ export class MapRendererController {
         this.canvas.addEventListener("mouseout", this.mouseUp.bind(this), { signal });
         this.canvas.addEventListener("wheel", this.wheel.bind(this), {
             passive: false,
-            signal
+            signal,
         });
     }
-    
+
     private mouseDown(evt: MouseEvent) {
         if (evt.button === 0) {
             this.panning = true;
@@ -48,10 +44,7 @@ export class MapRendererController {
 
     private mouseMove(evt: MouseEvent) {
         if (this.panning) {
-            const delta = vector2.vec2Sub(
-                vec2(evt.x, evt.y),
-                this.panFirstMouse,
-            );
+            const delta = vector2.vec2Sub(vec2(evt.x, evt.y), this.panFirstMouse);
             const scaledDelta = vector2.vec2Div(delta, this.model.scale);
             this.model.pan = vector2.vec2Add(this.panFirstPan, scaledDelta);
             this.model.updateMatrices();
@@ -64,11 +57,10 @@ export class MapRendererController {
 
         const { left, top } = this.canvas.getBoundingClientRect();
         const mousePos = vec2(evt.clientX - left, evt.clientY - top);
-        const zoomFactor =
-            (-evt.deltaY * this.model.scale) / (evt.ctrlKey ? 100 : 1000);
+        const zoomFactor = (-evt.deltaY * this.model.scale) / (evt.ctrlKey ? 100 : 1000);
         const newScale = this.model.scale + zoomFactor;
 
         this.model.zoomAt(mousePos, newScale);
         this.update();
-    }   
+    }
 }

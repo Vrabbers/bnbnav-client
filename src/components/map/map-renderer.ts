@@ -39,22 +39,14 @@ export class MapRenderer {
         this.resizeCanvas();
     };
 
-    constructor(
-        canvas: HTMLCanvasElement,
-        mapService: MapService,
-        onPositionChange: (center: Vector2) => void,
-    ) {
+    constructor(canvas: HTMLCanvasElement, mapService: MapService, onPositionChange: (center: Vector2) => void) {
         this.onPositionChange = onPositionChange;
         this.abortController = new AbortController();
         this.canvas = canvas;
         this.width = canvas.clientWidth;
         this.height = canvas.clientHeight;
         this.state = new MapRendererModel(mapService);
-        this.controller = new MapRendererController(
-            canvas,
-            this.state,
-            this.update.bind(this),
-        );
+        this.controller = new MapRendererController(canvas, this.state, this.update.bind(this));
         this.controller.connect(this.abortController.signal);
         this.canvasResizeObserver = new ResizeObserver(this.resizeCanvas.bind(this));
         this.canvasResizeObserver.observe(this.canvas);
@@ -90,7 +82,9 @@ export class MapRenderer {
         // Read a resolved CSS color; custom properties may still contain light-dark().
         this.roadColor = style.color;
         for (const row of this.grid) {
-            for (const bin of row) bin?.clearBuffer();
+            for (const bin of row) {
+                bin?.clearBuffer();
+            }
         }
         this.requestRender();
     }
@@ -101,7 +95,9 @@ export class MapRenderer {
         const dirty = rectNormalize(bounds);
         for (const row of this.grid) {
             for (const bin of row) {
-                if (bin && rectTestIntersects(bin.searchBounds, dirty)) bin.invalidate();
+                if (bin && rectTestIntersects(bin.searchBounds, dirty)) {
+                    bin.invalidate();
+                }
             }
         }
         this.requestRender();
@@ -135,7 +131,9 @@ export class MapRenderer {
         }
         for (const row of this.grid) {
             for (const bin of row) {
-                if (!bin) continue;
+                if (!bin) {
+                    continue;
+                }
                 const x = modulo(bin.xIndex, xBins);
                 const y = modulo(bin.yIndex, yBins);
                 a[y][x]?.clearBuffer();
@@ -161,7 +159,9 @@ export class MapRenderer {
         // so panning at high zoom cannot fill that grid with large bitmaps.
         for (const row of this.grid) {
             for (const bin of row) {
-                if (bin?.buffer && !rectTestIntersects(bin.bounds, view)) bin.clearBuffer();
+                if (bin?.buffer && !rectTestIntersects(bin.bounds, view)) {
+                    bin.clearBuffer();
+                }
             }
         }
 
@@ -177,20 +177,12 @@ export class MapRenderer {
                 let entry = this.grid[y][x];
                 const xIndex = start.x + i;
                 const yIndex = start.y + j;
-                if (
-                    entry?.xIndex !== xIndex ||
-                    entry.yIndex !== yIndex ||
-                    entry.length !== this.gridSideLength
-                ) {
+                if (entry?.xIndex !== xIndex || entry.yIndex !== yIndex || entry.length !== this.gridSideLength) {
                     entry?.clearBuffer();
                     entry = new RenderBin(xIndex, yIndex, this.gridSideLength);
                     this.grid[y][x] = entry;
                 }
-                entry.renderToBuffer(
-                    this.state.service,
-                    this.roadColor,
-                    this.state.scale * window.devicePixelRatio,
-                );
+                entry.renderToBuffer(this.state.service, this.roadColor, this.state.scale * window.devicePixelRatio);
 
                 if (!entry.isEmpty) {
                     ctx.fillStyle = this.roadColor;
@@ -216,16 +208,8 @@ export class MapRenderer {
         const fps = 1000 / dt;
         ctx.restore();
         ctx.fillStyle = this.roadColor;
-        ctx.fillText(
-            `dt: ${dt.toString()} ms / fps: ${fps.toString()}`,
-            24,
-            24,
-        );
-        ctx.fillText(
-            `${vec2ToString(this.state.pan)} / ${this.state.scale.toString()}`,
-            24,
-            48,
-        );
+        ctx.fillText(`dt: ${dt.toString()} ms / fps: ${fps.toString()}`, 24, 24);
+        ctx.fillText(`${vec2ToString(this.state.pan)} / ${this.state.scale.toString()}`, 24, 48);
     }
 
     fpses = [] as number[];

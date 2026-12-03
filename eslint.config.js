@@ -7,31 +7,26 @@ import { defineConfig, globalIgnores } from "eslint/config";
 export default defineConfig([
     globalIgnores(["vite.config.ts", "eslint.config.js"]),
     {
-        files: ["**/*.{js,mjs,cjs,ts,mts,cts}"],
+        files: ["**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}"],
         plugins: { js },
         extends: ["js/recommended"],
+        rules: {
+            curly: ["error", "all"],
+        },
     },
     {
-        files: ["**/*.{js,mjs,cjs,ts,mts,cts}"],
+        files: ["**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}"],
         languageOptions: { globals: globals.browser },
     },
-    tseslint.configs.strictTypeChecked,
-    tseslint.configs.stylisticTypeChecked,
     {
+        files: ["**/*.{ts,mts,cts,tsx}"],
+        extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
         languageOptions: {
             parserOptions: {
                 projectService: true,
                 tsconfigRootDir: import.meta.dirname,
             },
         },
-    },
-    {
-        files: ["**/*.css"],
-        plugins: { css },
-        language: "css/css",
-        extends: ["css/recommended"],
-    },
-    {
         rules: {
             "@typescript-eslint/no-unused-vars": [
                 "error",
@@ -46,7 +41,13 @@ export default defineConfig([
                 },
             ],
             "@typescript-eslint/no-unnecessary-condition": "off",
-            "@typescript-eslint/no-non-null-assertion": "off", 
+            "@typescript-eslint/no-non-null-assertion": "off",
         },
+    },
+    {
+        files: ["**/*.css"],
+        plugins: { css },
+        language: "css/css",
+        extends: ["css/recommended"],
     },
 ]);

@@ -10,10 +10,11 @@ export default function App() {
     const { t } = useTranslation();
     const [mapService, setMapService] = useState<MapService | null>(null);
     const [error, setError] = useState<unknown>(null);
-    const [connectionStateMessage, setConnectionStateMessage] =
-        useState("CONNECTING");
+    const [connectionStateMessage, setConnectionStateMessage] = useState("CONNECTING");
 
-    useErrorBoundary((e) => { setError(e) });
+    useErrorBoundary((e) => {
+        setError(e);
+    });
 
     useEffect(() => {
         const controller = new AbortController();
@@ -22,17 +23,23 @@ export default function App() {
 
         MapService.connect(setError, setConnectionStateMessage, signal).then(
             (service) => {
-                if (!signal.aborted) setMapService(service);
+                if (!signal.aborted) {
+                    setMapService(service);
+                }
             },
             (e: unknown) => {
-                if (signal.aborted) return;
+                if (signal.aborted) {
+                    return;
+                }
                 controller.abort();
                 console.error("Error connecting to MapService: ", e);
                 setError(e);
             },
         );
 
-        return () => { controller.abort(); };
+        return () => {
+            controller.abort();
+        };
     }, []);
 
     if (error !== null) {

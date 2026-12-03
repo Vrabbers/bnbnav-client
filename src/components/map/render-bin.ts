@@ -58,43 +58,63 @@ export class RenderBin {
                 roads.set(edge.road, neighbors);
             }
 
-            for (const [a, b] of [[edge.node1, edge.node2], [edge.node2, edge.node1]]) {
-                if (!neighbors.has(a)) neighbors.set(a, new Set());
-                neighbors.get(a)!.add(b);
+            if (!neighbors.has(edge.node1)) {
+                neighbors.set(edge.node1, new Set());
             }
+            neighbors.get(edge.node1)!.add(edge.node2);
+
+            if (!neighbors.has(edge.node2)) {
+                neighbors.set(edge.node2, new Set());
+            }
+            neighbors.get(edge.node2)!.add(edge.node1);
 
             this.isEmpty = false;
         }
 
         const x = this.bounds.left;
         const y = this.bounds.top;
+        
         for (const neighbors of roads.values()) {
             const degrees = new Map([...neighbors].map(([id, next]) => [id, next.size]));
+
             const trace = (start: MapNodeId, next: MapNodeId) => {
                 const node = ms.nodes.get(start)!;
                 path.moveTo(node.x - x, node.z - y);
                 let current = start;
+
                 while (true) {
                     neighbors.get(current)!.delete(next);
                     neighbors.get(next)!.delete(current);
                     const node = ms.nodes.get(next)!;
                     path.lineTo(node.x - x, node.z - y);
                     current = next;
+
                     if (current === start) {
                         path.closePath();
                         break;
                     }
-                    if (degrees.get(current) !== 2 || neighbors.get(current)!.size === 0) break;
+
+                    if (degrees.get(current) !== 2 || neighbors.get(current)!.size === 0) {
+                        break;
+                    }
                     next = neighbors.get(current)!.values().next().value!;
                 }
             };
+            
             // Stop at junctions; then consume any remaining closed loops.
             for (const [id, next] of neighbors) {
-                if (degrees.get(id) === 2) continue;
-                for (const other of next) trace(id, other);
+                if (degrees.get(id) === 2) {
+                    continue;
+                }
+                for (const other of next) {
+                    trace(id, other);
+                }
             }
+            
             for (const [id, next] of neighbors) {
-                for (const other of next) trace(id, other);
+                for (const other of next) {
+                    trace(id, other);
+                }
             }
         }
         this.geometry = path;
@@ -102,11 +122,18 @@ export class RenderBin {
     }
 
     renderToBuffer(ms: MapService, roadColor: string, pixelsPerWorldUnit: number) {
-        if (!this.isValid) this.buildGeometry(ms);
-        if (this.isEmpty) return;
+        if (!this.isValid) {
+            this.buildGeometry(ms);
+        }
+        
+        if (this.isEmpty) {
+            return;
+        }
 
         const size = Math.ceil(this.length * pixelsPerWorldUnit);
-        if (this.buffer && this.rasterSize === size && this.roadColor === roadColor) return;
+        if (this.buffer && this.rasterSize === size && this.roadColor === roadColor) {
+            return;
+        }
 
         this.clearBuffer();
         const canvas = new OffscreenCanvas(size, size);

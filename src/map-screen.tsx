@@ -5,7 +5,7 @@ import { vec2 } from "./math/vector2";
 
 export default function MapScreen() {
     const pos = useSignal(vec2(0, 0));
-    
+
     return (
         <div class="app">
             <Map position={pos} />

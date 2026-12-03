@@ -21,13 +21,13 @@ export function MapCanvas({ position }: { position: Signal<Vector2> }) {
     const currentTheme = effectiveTheme.value;
 
     useEffect(() => {
-        if (!canvasRef.current) return;
+        if (!canvasRef.current) {
+            return;
+        }
 
-        const renderer = new MapRenderer(
-            canvasRef.current,
-            mapService,
-            (center) => { position.value = center; },
-        );
+        const renderer = new MapRenderer(canvasRef.current, mapService, (center) => {
+            position.value = center;
+        });
         mapRendererRef.current = renderer;
 
         return () => {

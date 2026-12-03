@@ -50,39 +50,67 @@ export function Settings() {
 
     return (
         <>
-            <button type="button" class="iconButton" onClick={openSettings}
-                aria-label={t("SETTINGS")} title={t("SETTINGS")} aria-haspopup="dialog">
+            <button
+                type="button"
+                class="iconButton"
+                onClick={openSettings}
+                aria-label={t("SETTINGS")}
+                title={t("SETTINGS")}
+                aria-haspopup="dialog"
+            >
                 <SettingsIcon aria-hidden="true" />
             </button>
-            <dialog ref={dialogRef} aria-labelledby="settings-title"
+            <dialog
+                ref={dialogRef}
+                aria-labelledby="settings-title"
                 onCancel={(event) => {
-                    if (saving) event.preventDefault();
-                }}>
-                <form onSubmit={(event) => {
-                    event.preventDefault();
-                    void saveSettings();
-                }} aria-busy={saving}>
+                    if (saving) {
+                        event.preventDefault();
+                    }
+                }}
+            >
+                <form
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        void saveSettings();
+                    }}
+                    aria-busy={saving}
+                >
                     <h2 id="settings-title">{t("SETTINGS")}</h2>
                     <div class="formFields">
                         <div class="formField">
                             <label for="language-select">{t("LANG_CHANGE")}</label>
-                            <select id="language-select" value={chosenLanguage} disabled={saving}
-                                onChange={(event) => { setChosenLanguage(event.currentTarget.value); }}
-                                autoFocus>
+                            <select
+                                id="language-select"
+                                value={chosenLanguage}
+                                disabled={saving}
+                                onChange={(event) => {
+                                    setChosenLanguage(event.currentTarget.value);
+                                }}
+                                autoFocus
+                            >
                                 {languages.map((language) => {
                                     const nativeName = new Intl.DisplayNames([language], {
                                         type: "language",
                                     }).of(language);
-                                    return <option key={language} value={language} lang={language}>
-                                        {language} – {nativeName} ({displayNames.of(language)})
-                                    </option>;
+                                    return (
+                                        <option key={language} value={language} lang={language}>
+                                            {language} – {nativeName} ({displayNames.of(language)})
+                                        </option>
+                                    );
                                 })}
                             </select>
                         </div>
                         <div class="formField">
                             <label for="theme-select">{t("THEME")}</label>
-                            <select id="theme-select" value={chosenTheme} disabled={saving}
-                                onChange={(event) => { setChosenTheme(event.currentTarget.value as ThemePreference); }}>
+                            <select
+                                id="theme-select"
+                                value={chosenTheme}
+                                disabled={saving}
+                                onChange={(event) => {
+                                    setChosenTheme(event.currentTarget.value as ThemePreference);
+                                }}
+                            >
                                 <option value="system">{t("THEME_SYSTEM")}</option>
                                 <option value="light">{t("THEME_LIGHT")}</option>
                                 <option value="dark">{t("THEME_DARK")}</option>
@@ -91,13 +119,15 @@ export function Settings() {
                         {languageError && <p role="alert">{t("LANG_CHANGE_ERROR")}</p>}
                     </div>
                     <div class="dialogActions">
-                        <button type="button" disabled={saving}
-                            onClick={() => dialogRef.current?.close()}>{t("CANCEL")}</button>
-                        <button type="submit" disabled={saving}>{t("OK")}</button>
+                        <button type="button" disabled={saving} onClick={() => dialogRef.current?.close()}>
+                            {t("CANCEL")}
+                        </button>
+                        <button type="submit" disabled={saving}>
+                            {t("OK")}
+                        </button>
                     </div>
                 </form>
             </dialog>
         </>
     );
 }
-

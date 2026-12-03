@@ -60,8 +60,8 @@ export function rectAreaOfUnion(x: Rectangle, y: Rectangle): number {
 }
 
 export function rectUnionMany(rects: Rectangle[]): Rectangle {
-    let top = +Infinity;
-    let left = +Infinity;
+    let top = Infinity;
+    let left = Infinity;
     let bottom = -Infinity;
     let right = -Infinity;
     for (const rect of rects) {
@@ -100,12 +100,7 @@ export function rectAreaOfIntersection(a: Rectangle, b: Rectangle): number {
 }
 
 export function rectTestIntersects(a: Rectangle, b: Rectangle): boolean {
-    return (
-        a.left <= b.right &&
-        b.left <= a.right &&
-        a.top <= b.bottom &&
-        b.top <= a.bottom
-    );
+    return a.left <= b.right && b.left <= a.right && a.top <= b.bottom && b.top <= a.bottom;
 }
 
 export function rectExpand(r: Rectangle, x: number): Rectangle {

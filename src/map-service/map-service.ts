@@ -63,43 +63,49 @@ export class MapService {
 
     static async connect(
         setErrorCallback: (e: unknown) => void,
-        setConnectionStateCallback: (
-            m: "CONNECTING" | "DOWNLOADING" | "WORKING",
-        ) => void,
+        setConnectionStateCallback: (m: "CONNECTING" | "DOWNLOADING" | "WORKING") => void,
         signal: AbortSignal,
     ): Promise<MapService> {
         signal.throwIfAborted();
         setConnectionStateCallback("CONNECTING");
         const ws = new WebSocket(WS_URL);
         return new Promise((resolve, reject) => {
-            signal.addEventListener("abort", () => {
-                ws.close();
-                reject(new DOMException("Map connection aborted", "AbortError"));
-            }, { once: true });
+            signal.addEventListener(
+                "abort",
+                () => {
+                    ws.close();
+                    reject(new DOMException("Map connection aborted", "AbortError"));
+                },
+                { once: true },
+            );
 
             const onConnectionError = (event: Event) => {
                 reject(new Error("WebSocket connection failed", { cause: event }));
             };
             ws.addEventListener("error", onConnectionError, { signal });
 
-            ws.addEventListener("open", () => {
-                console.log("WS connected");
-                setConnectionStateCallback("DOWNLOADING");
-                void fetch(DATA_URL, { signal })
-                    .then((response) => response.json() as Promise<JsonMapData>)
-                    .then(async (json) => {
-                        signal.throwIfAborted();
-                        setConnectionStateCallback("WORKING");
-                        await new Promise((ready) => setTimeout(ready, 0));
-                        signal.throwIfAborted();
+            ws.addEventListener(
+                "open",
+                () => {
+                    console.log("WS connected");
+                    setConnectionStateCallback("DOWNLOADING");
+                    void fetch(DATA_URL, { signal })
+                        .then((response) => response.json() as Promise<JsonMapData>)
+                        .then(async (json) => {
+                            signal.throwIfAborted();
+                            setConnectionStateCallback("WORKING");
+                            await new Promise((ready) => setTimeout(ready, 0));
+                            signal.throwIfAborted();
 
-                        const service = new MapService(json, ws);
-                        ws.removeEventListener("error", onConnectionError);
-                        ws.addEventListener("error", setErrorCallback, { signal });
-                        return service;
-                    })
-                    .then(resolve, reject);
-            }, { once: true, signal });
+                            const service = new MapService(json, ws);
+                            ws.removeEventListener("error", onConnectionError);
+                            ws.addEventListener("error", setErrorCallback, { signal });
+                            return service;
+                        })
+                        .then(resolve, reject);
+                },
+                { once: true, signal },
+            );
         });
     }
 }

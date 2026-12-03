@@ -62,7 +62,9 @@ export class MapTree<T> {
 
     static fromItems<T>(entries: Entry<T>[]): MapTree<T> {
         const tree = new MapTree<T>();
-        if (entries.length > 0) tree.root = bulkInsert<T>(entries);
+        if (entries.length > 0) {
+            tree.root = bulkInsert<T>(entries);
+        }
         return tree;
     }
 
@@ -81,7 +83,9 @@ export class MapTree<T> {
     }
 
     *search(rect: Rectangle): Generator<Entry<T>, void, void> {
-        if (this.root === null) return;
+        if (this.root === null) {
+            return;
+        }
 
         yield* query(this.root, rect);
     }
@@ -102,11 +106,7 @@ export class MapTree<T> {
         this.adjustTree(node, split, first);
     }
 
-    private insertAtLevel(
-        node: TreeNode<T>,
-        entry: Bounded<T>,
-        first: boolean,
-    ) {
+    private insertAtLevel(node: TreeNode<T>, entry: Bounded<T>, first: boolean) {
         assert(node.parent !== null && this.root !== null);
         let movingUp = node;
         let movingDown = this.root;
@@ -117,10 +117,7 @@ export class MapTree<T> {
         this.insertAt(movingDown, entry, first);
     }
 
-    private overflowTreatment(
-        node: TreeNode<T>,
-        first: boolean,
-    ): TreeNode<T> | null {
+    private overflowTreatment(node: TreeNode<T>, first: boolean): TreeNode<T> | null {
         // If the level is not the root level and this is the first call of overflowTreatment in the given level
         // during the insertion of one data rectangle, then
         assert(node.items.length === MAX_IN_NODE + 1);
@@ -139,13 +136,7 @@ export class MapTree<T> {
         // RI1: For all M + 1 entries of a node N, compute the distance between the centers of their rectangles and the
         // center of the bounding rectangle of N
         const nodeCenter = rectCenter(node.bound);
-        const distances = node.items.map(
-            (x) =>
-                [
-                    x,
-                    vec2DistanceSquared(nodeCenter, rectCenter(x.bound)),
-                ] as const,
-        );
+        const distances = node.items.map((x) => [x, vec2DistanceSquared(nodeCenter, rectCenter(x.bound))] as const);
 
         // RI2: Sort the entries in *increasing order of their distances
         distances.sort((a, b) => a[1] - b[1]);
@@ -165,19 +156,12 @@ export class MapTree<T> {
         }
     }
 
-    private adjustTree(
-        node: TreeNode<T>,
-        nodeSplit: TreeNode<T> | null,
-        first: boolean,
-    ) {
+    private adjustTree(node: TreeNode<T>, nodeSplit: TreeNode<T> | null, first: boolean) {
         while (node.parent !== null) {
             let parentSplit = null;
             node.parent.bound = rectUnion(node.parent.bound, node.bound);
             if (nodeSplit !== null) {
-                node.parent.bound = rectUnion(
-                    node.parent.bound,
-                    nodeSplit.bound,
-                );
+                node.parent.bound = rectUnion(node.parent.bound, nodeSplit.bound);
                 node.parent.items.push(nodeSplit);
                 if (node.parent.items.length > MAX_IN_NODE) {
                     parentSplit = this.overflowTreatment(node.parent, first);
@@ -201,14 +185,8 @@ export class MapTree<T> {
     }
 }
 
-const X_AXIS_SELECTOR = [
-    (r: Rectangle) => r.left,
-    (r: Rectangle) => r.right,
-] as const;
-const Y_AXIS_SELECTOR = [
-    (r: Rectangle) => r.top,
-    (r: Rectangle) => r.bottom,
-] as const;
+const X_AXIS_SELECTOR = [(r: Rectangle) => r.left, (r: Rectangle) => r.right] as const;
+const Y_AXIS_SELECTOR = [(r: Rectangle) => r.top, (r: Rectangle) => r.bottom] as const;
 
 function split<T>(node: TreeNode<T>): TreeNode<T> {
     assert(node.items.length === MAX_IN_NODE + 1);
@@ -230,15 +208,11 @@ function split<T>(node: TreeNode<T>): TreeNode<T> {
             for (let k = 0; k < DISTRIBUTION_COUNT; k++) {
                 const region1 = rectUnionMany(rects.slice(0, MIN_IN_NODE + k));
                 const region2 = rectUnionMany(rects.slice(MIN_IN_NODE + k));
-                semiperimeterSum +=
-                    rectSemiperimeter(region1) + rectSemiperimeter(region2);
+                semiperimeterSum += rectSemiperimeter(region1) + rectSemiperimeter(region2);
                 const area = rectArea(region1) + rectArea(region2);
                 const overlap = rectAreaOfIntersection(region1, region2);
 
-                if (
-                    overlap < distributionOverlap ||
-                    (overlap === distributionOverlap && area > distributionArea)
-                ) {
+                if (overlap < distributionOverlap || (overlap === distributionOverlap && area > distributionArea)) {
                     distributionEdge = edge;
                     distributionIndex = MIN_IN_NODE + k;
                     distributionOverlap = overlap;
@@ -255,9 +229,7 @@ function split<T>(node: TreeNode<T>): TreeNode<T> {
     }
 
     // Reproduce result
-    node.items.sort(
-        (a, b) => chosenSplitEdge(a.bound) - chosenSplitEdge(b.bound),
-    );
+    node.items.sort((a, b) => chosenSplitEdge(a.bound) - chosenSplitEdge(b.bound));
     const newItems = node.items.splice(chosenSplitIndex!);
     node.bound = rectUnionMany(node.items.map((x) => x.bound));
     const newBound = rectUnionMany(newItems.map((x) => x.bound));
@@ -276,9 +248,7 @@ function bulkInsert<T>(entries: Entry<T>[] | TreeNode<T>[]): TreeNode<T> {
     const slices = [];
     const sliceSize = s * MAX_IN_NODE;
     // sort by x-coord (sum gives center sort)
-    entries.sort(
-        (a, b) => a.bound.left + a.bound.right - (b.bound.left + b.bound.right),
-    );
+    entries.sort((a, b) => a.bound.left + a.bound.right - (b.bound.left + b.bound.right));
     for (let i = 0; i < entries.length; i += sliceSize) {
         slices.push(entries.slice(i, i + sliceSize));
     }
@@ -286,10 +256,7 @@ function bulkInsert<T>(entries: Entry<T>[] | TreeNode<T>[]): TreeNode<T> {
     const nodes: TreeNode<T>[] = [];
     for (const slice of slices) {
         // Sort slice by y centers
-        slice.sort(
-            (a, b) =>
-                a.bound.top + a.bound.bottom - (b.bound.top + b.bound.bottom),
-        );
+        slice.sort((a, b) => a.bound.top + a.bound.bottom - (b.bound.top + b.bound.bottom));
         // Create nodes (slices of the slice).
         for (let i = 0; i < slice.length; i += MAX_IN_NODE) {
             const node = slice.slice(i, i + MAX_IN_NODE);
@@ -355,16 +322,12 @@ function overlap(kRect: Rectangle, rects: Rectangle[]): number {
 }
 
 function chooseSubtree<T>(node: TreeNode<T>, testRect: Rectangle): TreeNode<T> {
-    if (!isInternal(node)) return node;
+    if (!isInternal(node)) {
+        return node;
+    }
 
     if (node.items[0].isLeaf) {
-        const leastP = node.items.map(
-            (x) =>
-                [
-                    x,
-                    rectAreaOfUnion(x.bound, testRect) - rectArea(x.bound),
-                ] as const,
-        );
+        const leastP = node.items.map((x) => [x, rectAreaOfUnion(x.bound, testRect) - rectArea(x.bound)] as const);
 
         leastP.sort((a, b) => a[1] - b[1]);
 
@@ -375,9 +338,7 @@ function chooseSubtree<T>(node: TreeNode<T>, testRect: Rectangle): TreeNode<T> {
         const rects = node.items.map((x) => x.bound);
         const overlaps = leastP.map((e) => overlap(e[0].bound, rects));
         rects.push(testRect);
-        const overlapEnlarges = leastP.map(
-            (e, i) => overlap(e[0].bound, rects) - overlaps[i],
-        );
+        const overlapEnlarges = leastP.map((e, i) => overlap(e[0].bound, rects) - overlaps[i]);
 
         let [leastEntry, leastAreaEnlarge] = leastP.pop()!;
         let leastOverlapEnlarge = overlapEnlarges.pop()!;
@@ -385,20 +346,16 @@ function chooseSubtree<T>(node: TreeNode<T>, testRect: Rectangle): TreeNode<T> {
         for (const [i, [entry, entryAreaEnlarge]] of leastP.entries()) {
             const entryOverlapEnlarge = overlapEnlarges[i];
 
-            if (entryOverlapEnlarge > leastOverlapEnlarge) continue;
-            if (
-                entryOverlapEnlarge === leastOverlapEnlarge &&
-                entryAreaEnlarge > leastAreaEnlarge
-            ) {
+            if (entryOverlapEnlarge > leastOverlapEnlarge) {
+                continue;
+            }
+            if (entryOverlapEnlarge === leastOverlapEnlarge && entryAreaEnlarge > leastAreaEnlarge) {
                 continue;
             }
 
             const entryArea = rectArea(entry.bound);
 
-            if (
-                entryAreaEnlarge === leastAreaEnlarge &&
-                entryArea > leastArea
-            ) {
+            if (entryAreaEnlarge === leastAreaEnlarge && entryArea > leastArea) {
                 continue;
             }
 
@@ -409,19 +366,17 @@ function chooseSubtree<T>(node: TreeNode<T>, testRect: Rectangle): TreeNode<T> {
         }
         return leastEntry;
     } else {
-        const enlarges = node.items.map(
-            (x) => rectAreaOfUnion(x.bound, testRect) - rectArea(x.bound),
-        );
+        const enlarges = node.items.map((x) => rectAreaOfUnion(x.bound, testRect) - rectArea(x.bound));
         let lowestEnlarge = enlarges.pop()!;
         let lowestEntry = node.items.at(-1)!;
         for (const [i, currentEnlarge] of enlarges.entries()) {
             // If the enlargement is greater or it's tied but its area is larger, don't choose this.
-            if (currentEnlarge > lowestEnlarge) continue;
-            if (
-                currentEnlarge === lowestEnlarge &&
-                rectArea(node.items[i].bound) > rectArea(lowestEntry.bound)
-            )
+            if (currentEnlarge > lowestEnlarge) {
                 continue;
+            }
+            if (currentEnlarge === lowestEnlarge && rectArea(node.items[i].bound) > rectArea(lowestEntry.bound)) {
+                continue;
+            }
 
             // Strictly less than or tied and the area is smaller
             lowestEntry = node.items[i];
@@ -431,10 +386,7 @@ function chooseSubtree<T>(node: TreeNode<T>, testRect: Rectangle): TreeNode<T> {
     }
 }
 
-function* query<T>(
-    n: TreeNode<T>,
-    rect: Rectangle,
-): Generator<Entry<T>, void, void> {
+function* query<T>(n: TreeNode<T>, rect: Rectangle): Generator<Entry<T>, void, void> {
     if (isInternal(n)) {
         for (const c of n.items) {
             if (rectTestIntersects(c.bound, rect)) {

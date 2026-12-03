@@ -13,7 +13,7 @@ export function Toolbar({ position }: { position: Signal<Vector2> }) {
                     x: position.value.x,
                     z: position.value.y,
                     maximumFractionDigits: 2,
-                    useGrouping: "min2"
+                    useGrouping: "min2",
                 })}
             </output>
             <Settings />

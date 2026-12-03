@@ -10,6 +10,5 @@ i18nReady
         render(<App />, document.getElementById("root")!);
     })
     .catch(() => {
-        document.getElementById("root")!.innerText =
-            "Something has gone wrong loading translations...";
+        document.getElementById("root")!.innerText = "Something has gone wrong loading translations...";
     });
