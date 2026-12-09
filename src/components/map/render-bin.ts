@@ -70,23 +70,20 @@ export class RenderBin {
 
             this.isEmpty = false;
         }
-
-        const x = this.bounds.left;
-        const y = this.bounds.top;
         
         for (const neighbors of roads.values()) {
             const degrees = new Map([...neighbors].map(([id, next]) => [id, next.size]));
 
             const trace = (start: MapNodeId, next: MapNodeId) => {
                 const node = ms.nodes.get(start)!;
-                path.moveTo(node.x - x, node.z - y);
+                path.moveTo(node.x, node.z);
                 let current = start;
 
                 while (true) {
                     neighbors.get(current)!.delete(next);
                     neighbors.get(next)!.delete(current);
                     const node = ms.nodes.get(next)!;
-                    path.lineTo(node.x - x, node.z - y);
+                    path.lineTo(node.x, node.z);
                     current = next;
 
                     if (current === start) {
@@ -139,10 +136,18 @@ export class RenderBin {
         const canvas = new OffscreenCanvas(size, size);
         const ctx = canvas.getContext("2d")!;
         ctx.scale(size / this.length, size / this.length);
+        ctx.translate(-this.bounds.left, -this.bounds.top);
         ctx.lineWidth = ROAD_WIDTH;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
+        ctx.lineCap = "butt";
+        ctx.lineJoin = "miter";
+        ctx.miterLimit = Math.SQRT2;
         ctx.strokeStyle = roadColor;
+        ctx.stroke(this.geometry!);
+        ctx.lineWidth = ROAD_WIDTH - 1;
+        ctx.lineCap = "butt";
+        ctx.lineJoin = "miter";
+        ctx.miterLimit = Math.SQRT2;
+        ctx.strokeStyle = 'white';
         ctx.stroke(this.geometry!);
         this.buffer = canvas.transferToImageBitmap();
         this.rasterSize = size;
