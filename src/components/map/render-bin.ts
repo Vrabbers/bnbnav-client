@@ -152,7 +152,13 @@ export class RenderBin {
         this.isValid = true;
     }
 
-    render(ctx: CanvasRenderingContext2D, ms: MapService, theme: string, bitmapSize: number | null) {
+    render(
+        ctx: CanvasRenderingContext2D,
+        ms: MapService,
+        theme: string,
+        bitmapSize: number | null,
+        reuseBitmap: boolean,
+    ) {
         if (!this.isValid) {
             this.buildGeometry(ms);
         }
@@ -162,25 +168,30 @@ export class RenderBin {
         }
 
         const { left, top, right, bottom } = this.bounds;
-        if (bitmapSize === null) {
-            const transform = ctx.getTransform();
-            // Clip adjacent tiles at shared device pixel edges to avoid seams from fractional clips.
-            const x = Math.round(left * transform.a + transform.e);
-            const y = Math.round(top * transform.d + transform.f);
-            const width = Math.round(right * transform.a + transform.e) - x;
-            const height = Math.round(bottom * transform.d + transform.f) - y;
-            const clip = new Path2D();
-            clip.rect(x, y, width, height);
-            ctx.save();
-            ctx.resetTransform();
-            ctx.clip(clip);
-            ctx.setTransform(transform);
-            this.drawRoads(ctx, theme);
-            ctx.restore();
-        } else {
-            const bitmap = this.getBitmap(theme, bitmapSize);
-            ctx.drawImage(bitmap, left, top, this.length, this.length);
+        let bitmap = reuseBitmap ? this.buffer : null;
+        if (!bitmap && bitmapSize !== null) {
+            bitmap = this.getBitmap(theme, bitmapSize);
         }
+
+        if (bitmap) {
+            ctx.drawImage(bitmap, left, top, this.length, this.length);
+            return;
+        }
+
+        const transform = ctx.getTransform();
+        // Clip adjacent tiles at shared device pixel edges to avoid seams from fractional clips.
+        const x = Math.round(left * transform.a + transform.e);
+        const y = Math.round(top * transform.d + transform.f);
+        const width = Math.round(right * transform.a + transform.e) - x;
+        const height = Math.round(bottom * transform.d + transform.f) - y;
+        const clip = new Path2D();
+        clip.rect(x, y, width, height);
+        ctx.save();
+        ctx.resetTransform();
+        ctx.clip(clip);
+        ctx.setTransform(transform);
+        this.drawRoads(ctx, theme);
+        ctx.restore();
     }
 
     private getBitmap(theme: string, size: number): ImageBitmap {

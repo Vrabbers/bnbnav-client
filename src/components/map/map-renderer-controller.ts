@@ -5,13 +5,13 @@ import type { MapRendererModel } from "./map-renderer-model";
 export class MapRendererController {
     private readonly canvas: HTMLCanvasElement;
     private readonly model: MapRendererModel;
-    private readonly update: () => void;
+    private readonly update: (zoomChanged?: boolean) => void;
 
     private panning = false;
     private panFirstMouse: Vector2 = vec2(0, 0);
     private panFirstPan: Vector2 = vec2(0, 0);
 
-    constructor(canvas: HTMLCanvasElement, state: MapRendererModel, update: () => void) {
+    constructor(canvas: HTMLCanvasElement, state: MapRendererModel, update: (zoomChanged?: boolean) => void) {
         this.canvas = canvas;
         this.model = state;
         this.update = update;
@@ -57,10 +57,11 @@ export class MapRendererController {
 
         const { left, top } = this.canvas.getBoundingClientRect();
         const mousePos = vec2(evt.clientX - left, evt.clientY - top);
-        const zoomFactor = (-evt.deltaY * this.model.scale) / (evt.ctrlKey ? 100 : 1000);
-        const newScale = this.model.scale + zoomFactor;
+        const previousScale = this.model.scale;
+        const zoomFactor = (-evt.deltaY * previousScale) / (evt.ctrlKey ? 100 : 1000);
+        const newScale = previousScale + zoomFactor;
 
         this.model.zoomAt(mousePos, newScale);
-        this.update();
+        this.update(this.model.scale !== previousScale);
     }
 }

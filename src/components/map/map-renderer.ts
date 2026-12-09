@@ -9,6 +9,7 @@ import { RenderBin } from "./render-bin.ts";
 
 export const BASE_GRID_SIDE_LENGTH = 512;
 const MAX_TILE_BITMAP_SIDE_PX = 2048;
+const ZOOM_BITMAP_DEBOUNCE_MS = 150;
 
 export class MapRenderer {
     private readonly state: MapRendererModel;
@@ -25,6 +26,7 @@ export class MapRenderer {
     private gridWidth = 0;
     private gridHeight = 0;
     private frameId: number | null = null;
+    private zoomTimeout: number | undefined;
     private theme = "light";
     private dprQuery: MediaQueryList | null = null;
     private readonly onDprChange = () => {
@@ -53,6 +55,7 @@ export class MapRenderer {
         this.canvasResizeObserver.disconnect();
         this.dprQuery?.removeEventListener("change", this.onDprChange);
         this.abortController.abort();
+        window.clearTimeout(this.zoomTimeout);
         if (this.frameId !== null) {
             cancelAnimationFrame(this.frameId);
             this.frameId = null;
@@ -100,7 +103,15 @@ export class MapRenderer {
         this.dprQuery.addEventListener("change", this.onDprChange);
     }
 
-    private update() {
+    private update(zoomChanged = false) {
+        if (zoomChanged) {
+            window.clearTimeout(this.zoomTimeout);
+            this.zoomTimeout = window.setTimeout(() => {
+                this.zoomTimeout = undefined;
+                this.requestRender();
+            }, ZOOM_BITMAP_DEBOUNCE_MS);
+        }
+
         const center = this.state.toWorld(vec2(this.width / 2, this.height / 2));
         this.requestRender();
         this.onPositionChange(center);
@@ -146,12 +157,17 @@ export class MapRenderer {
         const bottomRight = this.state.toWorld(vec2(this.width, this.height));
         const view = rect(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y);
         const pixelSide = Math.ceil(this.gridSideLength * this.state.scale * window.devicePixelRatio);
-        const bitmapSize = pixelSide <= MAX_TILE_BITMAP_SIDE_PX ? pixelSide : null;
+        const zooming = this.zoomTimeout !== undefined;
+        let bitmapSize = pixelSide <= MAX_TILE_BITMAP_SIDE_PX ? pixelSide : null;
+        // Newly visible tiles can get a small bitmap to reuse until zoom settles.
+        if (zooming && bitmapSize !== null) {
+            bitmapSize = Math.min(bitmapSize, this.gridSideLength);
+        }
 
         // Keep geometry cached, but release bitmaps for offscreen tiles and during direct drawing.
         for (const row of this.grid) {
             for (const bin of row) {
-                if (bin?.buffer && (bitmapSize === null || !rectTestIntersects(bin.bounds, view))) {
+                if (bin?.buffer && ((!zooming && bitmapSize === null) || !rectTestIntersects(bin.bounds, view))) {
                     bin.clearBuffer();
                 }
             }
@@ -173,7 +189,7 @@ export class MapRenderer {
                     entry = new RenderBin(xIndex, yIndex, this.gridSideLength);
                     this.grid[y][x] = entry;
                 }
-                entry.render(ctx, this.state.service, this.theme, bitmapSize);
+                entry.render(ctx, this.state.service, this.theme, bitmapSize, zooming);
                 x = (x + 1) % this.gridWidth;
             }
             y = (y + 1) % this.gridHeight;
