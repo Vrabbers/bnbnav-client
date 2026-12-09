@@ -2,21 +2,13 @@ import type { MapService } from "../../map-service/map-service.ts";
 import { modulo } from "../../math/math-helpers.ts";
 import { effectiveTheme } from "../../theme.ts";
 import { rect, rectNormalize, rectTestIntersects, type Rectangle } from "../../math/rectangle";
-import {
-    type Vector2,
-    vec2,
-    vec2Ceil,
-    vec2Div,
-    vec2Floor,
-    vec2Mul,
-    vec2Sub,
-    vec2ToString,
-} from "../../math/vector2.ts";
+import { type Vector2, vec2, vec2Ceil, vec2Div, vec2Floor, vec2Sub } from "../../math/vector2.ts";
 import { MapRendererController } from "./map-renderer-controller.ts";
 import { MapRendererModel, MIN_MAP_SCALE } from "./map-renderer-model.ts";
 import { RenderBin } from "./render-bin.ts";
 
 export const BASE_GRID_SIDE_LENGTH = 512;
+const MAX_TILE_BITMAP_SIDE_PX = 2048;
 
 export class MapRenderer {
     private readonly state: MapRendererModel;
@@ -144,7 +136,7 @@ export class MapRenderer {
         this.gridWidth = xBins;
     }
 
-    private renderMap(ctx: CanvasRenderingContext2D, dt: number) {
+    private renderMap(ctx: CanvasRenderingContext2D) {
         ctx.save();
         ctx.textBaseline = "top";
         ctx.font = `${(16 / this.state.scale).toString()}px sans-serif`;
@@ -153,12 +145,13 @@ export class MapRenderer {
         const topLeft = this.state.toWorld(vec2(0, 0));
         const bottomRight = this.state.toWorld(vec2(this.width, this.height));
         const view = rect(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y);
+        const pixelSide = Math.ceil(this.gridSideLength * this.state.scale * window.devicePixelRatio);
+        const bitmapSize = pixelSide <= MAX_TILE_BITMAP_SIDE_PX ? pixelSide : null;
 
-        // Geometry capacity covers the minimum zoom. Keep only visible rasters
-        // so panning at high zoom cannot fill that grid with large bitmaps.
+        // Keep geometry cached, but release bitmaps for offscreen tiles and during direct drawing.
         for (const row of this.grid) {
             for (const bin of row) {
-                if (bin?.buffer && !rectTestIntersects(bin.bounds, view)) {
+                if (bin?.buffer && (bitmapSize === null || !rectTestIntersects(bin.bounds, view))) {
                     bin.clearBuffer();
                 }
             }
@@ -167,9 +160,7 @@ export class MapRenderer {
         const start = vec2Floor(vec2Div(topLeft, this.gridSideLength));
         const end = vec2Ceil(vec2Div(bottomRight, this.gridSideLength));
         const diff = vec2Sub(end, start);
-        const first = vec2Mul(start, this.gridSideLength);
         const modX = modulo(start.x, this.gridWidth);
-        const fgColor = getComputedStyle(this.canvas).color;
         let y = modulo(start.y, this.gridHeight);
         for (let j = 0; j < diff.y; j++) {
             let x = modX;
@@ -182,37 +173,13 @@ export class MapRenderer {
                     entry = new RenderBin(xIndex, yIndex, this.gridSideLength);
                     this.grid[y][x] = entry;
                 }
-                entry.renderToBuffer(this.state.service, this.theme, this.state.scale * window.devicePixelRatio);
-
-                if (!entry.isEmpty) {
-                    ctx.fillStyle = fgColor;
-                    ctx.fillText(
-                        `[${(entry.xIndex * this.gridSideLength).toString()},${(entry.yIndex * this.gridSideLength).toString()}]`,
-                        first.x + i * this.gridSideLength,
-                        first.y + j * this.gridSideLength,
-                    );
-
-                    ctx.drawImage(
-                        entry.buffer!,
-                        first.x + i * this.gridSideLength,
-                        first.y + j * this.gridSideLength,
-                        this.gridSideLength,
-                        this.gridSideLength,
-                    );
-                }
+                entry.render(ctx, this.state.service, this.theme, bitmapSize);
                 x = (x + 1) % this.gridWidth;
             }
             y = (y + 1) % this.gridHeight;
         }
-
-        const fps = 1000 / dt;
         ctx.restore();
-        ctx.fillStyle = fgColor;
-        ctx.fillText(`dt: ${dt.toString()} ms / fps: ${fps.toString()}`, 24, 24);
-        ctx.fillText(`${vec2ToString(this.state.pan)} / ${this.state.scale.toString()}`, 24, 48);
     }
-
-    fpses = [] as number[];
 
     private resizeCanvas() {
         this.width = this.canvas.clientWidth;
@@ -222,7 +189,15 @@ export class MapRenderer {
         this.update();
     }
     private lastTime = NaN;
+    private fpses = (() => {
+        const val: number[] = [];
+        for (let i = 0; i < 30; i++) {
+            val.push(0);
+        }
+        return val;
+    })();
 
+    private fpsPos = 0;
     private renderCanvas(time: number) {
         this.frameId = null;
         this.resizeGrid();
@@ -235,9 +210,20 @@ export class MapRenderer {
         ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
 
-        this.renderMap(ctx, time - this.lastTime);
-
+        this.renderMap(ctx);
         ctx.resetTransform();
+        const dt = time - this.lastTime;
+        const fps = 1000 / dt;
+        this.fpses[this.fpsPos] = fps;
+        this.fpsPos++;
+        if (this.fpsPos >= this.fpses.length) {
+            this.fpsPos = 0;
+        }
+        const avg = this.fpses.reduce((a, b) => a + b) / this.fpses.length;
+        console.log(`
+            dt: ${dt.toString()} ms
+            imm fps: ${fps.toString()}
+            avg over ${this.fpses.length.toString()}: ${avg.toString()} fps`);
         this.lastTime = time;
     }
 

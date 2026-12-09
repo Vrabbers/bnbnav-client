@@ -31,8 +31,8 @@ const roadThemes = new Map<RoadType, [[string, string], [string, string], number
 ]);
 
 export class RenderBin {
-    isValid = false;
-    isEmpty = true;
+    private isValid = false;
+    private isEmpty = true;
     buffer: ImageBitmap | null = null;
     private geometry: Map<RoadType, Path2D> | null = null;
     private rasterSize = 0;
@@ -76,12 +76,6 @@ export class RenderBin {
         const paths = new Map<RoadType, Path2D>();
         const roads = new Map<RoadType, Map<MapNodeId, Set<MapNodeId>>>();
 
-        const roadTypes = new Set<RoadType>();
-        for (const road of ms.roads.values()) {
-            roadTypes.add(road.type);
-        }
-        console.log(roadTypes);
-
         for (const { entry } of ms.edgeTree.search(this.searchBounds)) {
             const edge = ms.edges.get(entry)!;
             const road = ms.roads.get(edge.road)!;
@@ -107,7 +101,7 @@ export class RenderBin {
 
         for (const [originalType, neighbors] of roads.entries()) {
             const degrees = new Map([...neighbors].map(([id, next]) => [id, next.size]));
-            const type = (roadTypesOrder.includes(originalType)) ? originalType : "unknown";
+            const type = roadTypesOrder.includes(originalType) ? originalType : "unknown";
             let path = paths.get(type);
             if (path === undefined) {
                 path = new Path2D();
@@ -158,7 +152,7 @@ export class RenderBin {
         this.isValid = true;
     }
 
-    renderToBuffer(ms: MapService, theme: string, pixelsPerWorldUnit: number) {
+    render(ctx: CanvasRenderingContext2D, ms: MapService, theme: string, bitmapSize: number | null) {
         if (!this.isValid) {
             this.buildGeometry(ms);
         }
@@ -167,21 +161,52 @@ export class RenderBin {
             return;
         }
 
-        const size = Math.ceil(this.length * pixelsPerWorldUnit);
+        const { left, top, right, bottom } = this.bounds;
+        if (bitmapSize === null) {
+            const transform = ctx.getTransform();
+            // Clip adjacent tiles at shared device pixel edges to avoid seams from fractional clips.
+            const x = Math.round(left * transform.a + transform.e);
+            const y = Math.round(top * transform.d + transform.f);
+            const width = Math.round(right * transform.a + transform.e) - x;
+            const height = Math.round(bottom * transform.d + transform.f) - y;
+            const clip = new Path2D();
+            clip.rect(x, y, width, height);
+            ctx.save();
+            ctx.resetTransform();
+            ctx.clip(clip);
+            ctx.setTransform(transform);
+            this.drawRoads(ctx, theme);
+            ctx.restore();
+        } else {
+            const bitmap = this.getBitmap(theme, bitmapSize);
+            ctx.drawImage(bitmap, left, top, this.length, this.length);
+        }
+    }
+
+    private getBitmap(theme: string, size: number): ImageBitmap {
         if (this.buffer && this.rasterSize === size && this.theme === theme) {
-            return;
+            return this.buffer;
         }
 
         this.clearBuffer();
         const canvas = new OffscreenCanvas(size, size);
         const ctx = canvas.getContext("2d")!;
         ctx.scale(size / this.length, size / this.length);
-        ctx.translate(-this.bounds.left, -this.bounds.top);
+        const { left, top } = this.bounds;
+        ctx.translate(-left, -top);
+        this.drawRoads(ctx, theme);
 
+        this.buffer = canvas.transferToImageBitmap();
+        this.rasterSize = size;
+        this.theme = theme;
+        return this.buffer;
+    }
+
+    private drawRoads(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, theme: string) {
         ctx.miterLimit = Math.SQRT2;
         ctx.lineCap = "butt";
         ctx.lineJoin = "miter";
-        
+
         for (const roadType of roadTypesOrder) {
             const [lightTheme, darkTheme, width] = roadThemes.get(roadType) ?? roadThemes.get("unknown")!;
             const [_, border] = theme === "dark" ? darkTheme : lightTheme;
@@ -201,13 +226,9 @@ export class RenderBin {
             if (geom === undefined) {
                 continue;
             }
-            ctx.lineWidth = width - 1;
+            ctx.lineWidth = width - 1.5;
             ctx.strokeStyle = fill;
             ctx.stroke(geom);
         }
-        
-        this.buffer = canvas.transferToImageBitmap();
-        this.rasterSize = size;
-        this.theme = theme;
     }
 }
