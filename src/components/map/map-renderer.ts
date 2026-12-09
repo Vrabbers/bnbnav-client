@@ -1,5 +1,6 @@
 import type { MapService } from "../../map-service/map-service.ts";
 import { modulo } from "../../math/math-helpers.ts";
+import { effectiveTheme } from "../../theme.ts";
 import { rect, rectNormalize, rectTestIntersects, type Rectangle } from "../../math/rectangle";
 import {
     type Vector2,
@@ -32,7 +33,7 @@ export class MapRenderer {
     private gridWidth = 0;
     private gridHeight = 0;
     private frameId: number | null = null;
-    private roadColor = "black";
+    private theme = "light";
     private dprQuery: MediaQueryList | null = null;
     private readonly onDprChange = () => {
         this.watchDpr();
@@ -78,9 +79,7 @@ export class MapRenderer {
     }
 
     refreshStyle() {
-        const style = getComputedStyle(this.canvas);
-        // Read a resolved CSS color; custom properties may still contain light-dark().
-        this.roadColor = style.color;
+        this.theme = effectiveTheme.value;
         for (const row of this.grid) {
             for (const bin of row) {
                 bin?.clearBuffer();
@@ -170,6 +169,7 @@ export class MapRenderer {
         const diff = vec2Sub(end, start);
         const first = vec2Mul(start, this.gridSideLength);
         const modX = modulo(start.x, this.gridWidth);
+        const fgColor = getComputedStyle(this.canvas).color;
         let y = modulo(start.y, this.gridHeight);
         for (let j = 0; j < diff.y; j++) {
             let x = modX;
@@ -182,10 +182,10 @@ export class MapRenderer {
                     entry = new RenderBin(xIndex, yIndex, this.gridSideLength);
                     this.grid[y][x] = entry;
                 }
-                entry.renderToBuffer(this.state.service, this.roadColor, this.state.scale * window.devicePixelRatio);
+                entry.renderToBuffer(this.state.service, this.theme, this.state.scale * window.devicePixelRatio);
 
                 if (!entry.isEmpty) {
-                    ctx.fillStyle = this.roadColor;
+                    ctx.fillStyle = fgColor;
                     ctx.fillText(
                         `[${(entry.xIndex * this.gridSideLength).toString()},${(entry.yIndex * this.gridSideLength).toString()}]`,
                         first.x + i * this.gridSideLength,
@@ -207,7 +207,7 @@ export class MapRenderer {
 
         const fps = 1000 / dt;
         ctx.restore();
-        ctx.fillStyle = this.roadColor;
+        ctx.fillStyle = fgColor;
         ctx.fillText(`dt: ${dt.toString()} ms / fps: ${fps.toString()}`, 24, 24);
         ctx.fillText(`${vec2ToString(this.state.pan)} / ${this.state.scale.toString()}`, 24, 48);
     }

@@ -1,15 +1,42 @@
-import type { MapNodeId, MapService, RoadId } from "../../map-service/map-service";
+import type { MapNodeId, MapService, RoadType } from "../../map-service/map-service";
 import { rect, rectExpand, type Rectangle } from "../../math/rectangle";
 
 export const ROAD_WIDTH = 5;
+
+const roadTypesOrder = [
+    "unknown",
+    "duong-warp",
+    "private",
+    "footpath",
+    "local",
+    "roundabout",
+    "main",
+    "motorway",
+    "expressway",
+    "highway",
+];
+
+const roadThemes = new Map<RoadType, [[string, string], [string, string], number]>([
+    ["unknown", [["magenta", "black"], ["magenta", "white"], ROAD_WIDTH]],
+    ["duong-warp", [["transparent", "transparent"], ["transparent", "transparent"], ROAD_WIDTH]],
+    ["private", [["gray", "black"], ["gray", "white"], ROAD_WIDTH]],
+    ["footpath", [["gray", "black"], ["gray", "white"], ROAD_WIDTH]],
+    ["waterway", [["blue", "black"], ["blue", "white"], ROAD_WIDTH]],
+    ["local", [["white", "black"], ["black", "white"], ROAD_WIDTH]],
+    ["roundabout", [["white", "black"], ["black", "white"], ROAD_WIDTH]],
+    ["main", [["yellow", "black"], ["yellow", "white"], ROAD_WIDTH]],
+    ["motorway", [["red", "black"], ["red", "white"], ROAD_WIDTH]],
+    ["expressway", [["green", "black"], ["green", "white"], ROAD_WIDTH]],
+    ["highway", [["orange", "black"], ["orange", "white"], ROAD_WIDTH]],
+]);
 
 export class RenderBin {
     isValid = false;
     isEmpty = true;
     buffer: ImageBitmap | null = null;
-    private geometry: Path2D | null = null;
+    private geometry: Map<RoadType, Path2D> | null = null;
     private rasterSize = 0;
-    private roadColor = "";
+    private theme = "";
     readonly xIndex: number;
     readonly yIndex: number;
     readonly length: number;
@@ -46,16 +73,23 @@ export class RenderBin {
 
     private buildGeometry(ms: MapService) {
         this.invalidate();
-        const path = new Path2D();
-        const roads = new Map<RoadId, Map<MapNodeId, Set<MapNodeId>>>();
+        const paths = new Map<RoadType, Path2D>();
+        const roads = new Map<RoadType, Map<MapNodeId, Set<MapNodeId>>>();
+
+        const roadTypes = new Set<RoadType>();
+        for (const road of ms.roads.values()) {
+            roadTypes.add(road.type);
+        }
+        console.log(roadTypes);
 
         for (const { entry } of ms.edgeTree.search(this.searchBounds)) {
             const edge = ms.edges.get(entry)!;
-            let neighbors = roads.get(edge.road);
+            const road = ms.roads.get(edge.road)!;
+            let neighbors = roads.get(road.type);
 
             if (!neighbors) {
                 neighbors = new Map();
-                roads.set(edge.road, neighbors);
+                roads.set(road.type, neighbors);
             }
 
             if (!neighbors.has(edge.node1)) {
@@ -70,9 +104,15 @@ export class RenderBin {
 
             this.isEmpty = false;
         }
-        
-        for (const neighbors of roads.values()) {
+
+        for (const [originalType, neighbors] of roads.entries()) {
             const degrees = new Map([...neighbors].map(([id, next]) => [id, next.size]));
+            const type = (roadTypesOrder.includes(originalType)) ? originalType : "unknown";
+            let path = paths.get(type);
+            if (path === undefined) {
+                path = new Path2D();
+                paths.set(type, path);
+            }
 
             const trace = (start: MapNodeId, next: MapNodeId) => {
                 const node = ms.nodes.get(start)!;
@@ -97,7 +137,7 @@ export class RenderBin {
                     next = neighbors.get(current)!.values().next().value!;
                 }
             };
-            
+
             // Stop at junctions; then consume any remaining closed loops.
             for (const [id, next] of neighbors) {
                 if (degrees.get(id) === 2) {
@@ -107,28 +147,28 @@ export class RenderBin {
                     trace(id, other);
                 }
             }
-            
+
             for (const [id, next] of neighbors) {
                 for (const other of next) {
                     trace(id, other);
                 }
             }
         }
-        this.geometry = path;
+        this.geometry = paths;
         this.isValid = true;
     }
 
-    renderToBuffer(ms: MapService, roadColor: string, pixelsPerWorldUnit: number) {
+    renderToBuffer(ms: MapService, theme: string, pixelsPerWorldUnit: number) {
         if (!this.isValid) {
             this.buildGeometry(ms);
         }
-        
+
         if (this.isEmpty) {
             return;
         }
 
         const size = Math.ceil(this.length * pixelsPerWorldUnit);
-        if (this.buffer && this.rasterSize === size && this.roadColor === roadColor) {
+        if (this.buffer && this.rasterSize === size && this.theme === theme) {
             return;
         }
 
@@ -137,20 +177,37 @@ export class RenderBin {
         const ctx = canvas.getContext("2d")!;
         ctx.scale(size / this.length, size / this.length);
         ctx.translate(-this.bounds.left, -this.bounds.top);
-        ctx.lineWidth = ROAD_WIDTH;
+
+        ctx.miterLimit = Math.SQRT2;
         ctx.lineCap = "butt";
         ctx.lineJoin = "miter";
-        ctx.miterLimit = Math.SQRT2;
-        ctx.strokeStyle = roadColor;
-        ctx.stroke(this.geometry!);
-        ctx.lineWidth = ROAD_WIDTH - 1;
-        ctx.lineCap = "butt";
-        ctx.lineJoin = "miter";
-        ctx.miterLimit = Math.SQRT2;
-        ctx.strokeStyle = 'white';
-        ctx.stroke(this.geometry!);
+        
+        for (const roadType of roadTypesOrder) {
+            const [lightTheme, darkTheme, width] = roadThemes.get(roadType) ?? roadThemes.get("unknown")!;
+            const [_, border] = theme === "dark" ? darkTheme : lightTheme;
+            const geom = this.geometry!.get(roadType);
+            if (geom === undefined) {
+                continue;
+            }
+            ctx.lineWidth = width;
+            ctx.strokeStyle = border;
+            ctx.stroke(geom);
+        }
+
+        for (const roadType of roadTypesOrder) {
+            const [lightTheme, darkTheme, width] = roadThemes.get(roadType) ?? roadThemes.get("unknown")!;
+            const [fill, _] = theme === "dark" ? darkTheme : lightTheme;
+            const geom = this.geometry!.get(roadType);
+            if (geom === undefined) {
+                continue;
+            }
+            ctx.lineWidth = width - 1;
+            ctx.strokeStyle = fill;
+            ctx.stroke(geom);
+        }
+        
         this.buffer = canvas.transferToImageBitmap();
         this.rasterSize = size;
-        this.roadColor = roadColor;
+        this.theme = theme;
     }
 }

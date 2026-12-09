@@ -5,6 +5,7 @@ import { MapTree } from "./map-tree";
 export type MapNodeId = string;
 export type EdgeId = string;
 export type RoadId = string;
+export type RoadType = string;
 
 const BASE_URL = "https://bnbnav.aircs.racing/";
 const WS_URL = new URL("/ws", BASE_URL);
@@ -29,7 +30,7 @@ export interface Edge {
 export interface Road {
     id: RoadId;
     name: string;
-    type: string;
+    type: RoadType;
 }
 
 export class MapService {
