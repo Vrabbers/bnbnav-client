@@ -65,8 +65,10 @@ export default function App() {
         return (
             <div class="app info">
                 <img width="150" src={logo} alt="bnbnav logo" />
-                <progress />
-                <p>{t("LOADING_" + connectionStateMessage)}</p>
+                <progress aria-labelledby="loading-status" />
+                <p id="loading-status" role="status">
+                    {t("LOADING_" + connectionStateMessage)}
+                </p>
             </div>
         );
     }

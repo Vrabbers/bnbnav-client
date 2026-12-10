@@ -70,3 +70,7 @@ export function vec2Floor(a: Vector2): Vector2 {
 export function vec2Ceil(a: Vector2): Vector2 {
     return vec2(Math.ceil(a.x), Math.ceil(a.y));
 }
+
+export function vec2Round(a: Vector2): Vector2 {
+    return vec2(Math.round(a.x), Math.round(a.y));
+}

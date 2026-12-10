@@ -73,7 +73,7 @@ export class RenderBin {
         this.rasterSize = 0;
     }
 
-    private buildGeometry(ms: MapService) {
+    private buildGeometry(ms: MapService, world: string) {
         this.invalidate();
         const paths = new Map<RoadType, Path2D>();
         const roads = new Map<RoadType, Map<MapNodeId, Set<MapNodeId>>>();
@@ -81,8 +81,10 @@ export class RenderBin {
         for (const { entry } of ms.edgeTree.search(this.searchBounds)) {
             const edge = ms.edges.get(entry)!;
             const road = ms.roads.get(edge.road)!;
+            const node1 = ms.nodes.get(edge.node1)!;
+            const node2 = ms.nodes.get(edge.node2)!;
 
-            if (road.type === "duong-warp") {
+            if (road.type === "duong-warp" || node1.world !== world || node2.world !== world) {
                 continue;
             }
 
@@ -169,7 +171,7 @@ export class RenderBin {
         state: MapRendererModel,
     ) {
         if (!this.isValid) {
-            this.buildGeometry(ms);
+            this.buildGeometry(ms, state.world);
         }
 
         if (this.isEmpty) {
@@ -190,9 +192,6 @@ export class RenderBin {
         if (!bitmap && bitmapSize !== null) {
             bitmap = this.getBitmap(theme, bitmapSize);
         }
-
-        ctx.strokeStyle = "magenta";
-        ctx.strokeRect(topLeft.x, topLeft.y, length, length);
 
         if (bitmap) {
             ctx.drawImage(bitmap, topLeft.x, topLeft.y, length, length);

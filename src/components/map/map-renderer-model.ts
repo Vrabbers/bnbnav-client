@@ -15,9 +15,11 @@ export class MapRendererModel {
     transform: Matrix3x2 = matrix3x2.identity();
     inverseTransform: Matrix3x2 = matrix3x2.identity();
     service: MapService;
+    world: string;
 
-    constructor(service: MapService) {
+    constructor(service: MapService, world: string) {
         this.service = service;
+        this.world = world;
         this.updateMatrices();
     }
 

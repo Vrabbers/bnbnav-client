@@ -36,13 +36,14 @@ export class MapRenderer {
     constructor(
         canvas: HTMLCanvasElement,
         mapService: MapService,
+        world: string,
         onPointerPositionChange: (pointerPosition: Vector2) => void,
     ) {
         this.abortController = new AbortController();
         this.canvas = canvas;
         this.width = canvas.clientWidth;
         this.height = canvas.clientHeight;
-        this.state = new MapRendererModel(mapService);
+        this.state = new MapRendererModel(mapService, world);
         this.controller = new MapRendererController(
             canvas,
             this.state,
@@ -78,6 +79,15 @@ export class MapRenderer {
         this.grid = [];
         this.gridWidth = 0;
         this.gridHeight = 0;
+    }
+
+    setWorld(world: string) {
+        if (this.state.world === world) {
+            return;
+        }
+        this.state.world = world;
+        this.clearBins();
+        this.requestRender();
     }
 
     refreshStyle() {
@@ -220,6 +230,8 @@ export class MapRenderer {
 
     private fpsPos = 0;
     private renderCanvas(time: number) {
+        console.time("rendertime");
+
         this.frameId = null;
         this.resizeGrid();
         const ctx = this.canvas.getContext("2d");
@@ -246,6 +258,8 @@ export class MapRenderer {
             imm fps: ${fps.toString()}
             avg over ${this.fpses.length.toString()}: ${avg.toString()} fps`);
         this.lastTime = time;
+
+        console.timeEnd("rendertime");
     }
 
     requestRender() {

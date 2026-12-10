@@ -5,6 +5,7 @@
     "PAGE_ERROR": "An error has occured.",
     "PAGE_RELOAD": "Reload",
     "COORDINATES": "x: {{x, number}}; z: {{z, number}}",
+    "WORLD": "World",
     "LANG_CHANGE": "Change Language:",
     "OK": "OK",
     "SETTINGS": "Settings",
