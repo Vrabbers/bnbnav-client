@@ -49,5 +49,9 @@ export default defineConfig([
         plugins: { css },
         language: "css/css",
         extends: ["css/recommended"],
+        rules: {
+            // Theme variables are shared from src/index.css.
+            "css/no-invalid-properties": ["error", { allowUnknownVariables: true }],
+        },
     },
 ]);
