@@ -5,7 +5,7 @@ export class MapRendererController {
     private readonly canvas: HTMLCanvasElement;
     private readonly model: MapRendererModel;
     private readonly update: (zoomChanged?: boolean) => void;
-    private readonly onMousePositionChange: (mousePosition: Vector2) => void;
+    private readonly onPointerPositionChange: (pointerPosition: Vector2) => void;
 
     private panning = false;
     private panFirstMouse: Vector2 = vec2(0, 0);
@@ -21,12 +21,12 @@ export class MapRendererController {
         canvas: HTMLCanvasElement,
         state: MapRendererModel,
         update: (zoomChanged?: boolean) => void,
-        onMousePositionChange: (mousePosition: Vector2) => void,
+        onPointerPositionChange: (pointerPosition: Vector2) => void,
     ) {
         this.canvas = canvas;
         this.model = state;
         this.update = update;
-        this.onMousePositionChange = onMousePositionChange;
+        this.onPointerPositionChange = onPointerPositionChange;
     }
 
     connect(signal: AbortSignal) {
@@ -72,8 +72,8 @@ export class MapRendererController {
         }
 
         const { left, top } = this.canvas.getBoundingClientRect();
-        const mousePosition = this.model.toWorld(vec2(evt.clientX - left, evt.clientY - top));
-        this.onMousePositionChange(mousePosition);
+        const pointerPosition = this.model.toWorld(vec2(evt.clientX - left, evt.clientY - top));
+        this.onPointerPositionChange(pointerPosition);
     }
 
     private wheel(evt: WheelEvent) {
@@ -100,11 +100,13 @@ export class MapRendererController {
             const touch = e.touches[0];
             this.panFirstMouse = vec2(touch.clientX, touch.clientY);
             this.panFirstPan = this.model.pan;
+            this.onPointerPositionChange(this.model.toWorld(vec2(touch.clientX - left, touch.clientY - top)));
         } else if (e.touches.length === 2) {
             this.pinching = true;
             this.initialDistance = fingerDistance(e.touches);
             this.lastScale = this.model.scale;
             this.pinchCenter = getCenter(e.touches, left, top);
+            this.onPointerPositionChange(this.model.toWorld(this.pinchCenter));
         }
     }
 
@@ -115,6 +117,8 @@ export class MapRendererController {
             const touch = e.touches[0];
             const delta = vec2Sub(vec2(touch.clientX, touch.clientY), this.panFirstMouse);
             this.updatePan(delta);
+            const { left, top } = this.canvas.getBoundingClientRect();
+            this.onPointerPositionChange(this.model.toWorld(vec2(touch.clientX - left, touch.clientY - top)));
         } else if (this.pinching && e.touches.length === 2 && this.initialDistance > 0) {
             const distance = fingerDistance(e.touches);
             const zoom = distance / this.initialDistance;
@@ -127,6 +131,7 @@ export class MapRendererController {
             this.model.updateMatrices();
             this.pinchCenter = center;
             this.update(this.model.scale !== previousScale);
+            this.onPointerPositionChange(this.model.toWorld(center));
         } else {
             this.touchStart(e);
         }

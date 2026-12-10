@@ -6,15 +6,15 @@ import type { Vector2 } from "../../math/vector2.ts";
 import "./map.css";
 import { effectiveTheme } from "../../theme";
 
-export function Map({ mousePosition }: { mousePosition: Signal<Vector2> }) {
+export function Map({ pointerPosition }: { pointerPosition: Signal<Vector2> }) {
     return (
         <div class="mapContainer">
-            <MapCanvas mousePosition={mousePosition} />
+            <MapCanvas pointerPosition={pointerPosition} />
         </div>
     );
 }
 
-export function MapCanvas({ mousePosition }: { mousePosition: Signal<Vector2> }) {
+export function MapCanvas({ pointerPosition }: { pointerPosition: Signal<Vector2> }) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const mapRendererRef = useRef<MapRenderer | null>(null);
     const mapService = useContext(MapServiceContext);
@@ -26,7 +26,7 @@ export function MapCanvas({ mousePosition }: { mousePosition: Signal<Vector2> })
         }
 
         const renderer = new MapRenderer(canvasRef.current, mapService, (position) => {
-            mousePosition.value = position;
+            pointerPosition.value = position;
         });
         mapRendererRef.current = renderer;
 
@@ -34,7 +34,7 @@ export function MapCanvas({ mousePosition }: { mousePosition: Signal<Vector2> })
             mapRendererRef.current = null;
             renderer.dispose();
         };
-    }, [mapService, mousePosition]);
+    }, [mapService, pointerPosition]);
 
     useEffect(() => {
         mapRendererRef.current?.refreshStyle();

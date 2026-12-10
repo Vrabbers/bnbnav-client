@@ -36,14 +36,19 @@ export class MapRenderer {
     constructor(
         canvas: HTMLCanvasElement,
         mapService: MapService,
-        onMousePositionChange: (mousePosition: Vector2) => void,
+        onPointerPositionChange: (pointerPosition: Vector2) => void,
     ) {
         this.abortController = new AbortController();
         this.canvas = canvas;
         this.width = canvas.clientWidth;
         this.height = canvas.clientHeight;
         this.state = new MapRendererModel(mapService);
-        this.controller = new MapRendererController(canvas, this.state, this.update.bind(this), onMousePositionChange);
+        this.controller = new MapRendererController(
+            canvas,
+            this.state,
+            this.update.bind(this),
+            onPointerPositionChange,
+        );
         this.controller.connect(this.abortController.signal);
         this.canvasResizeObserver = new ResizeObserver(this.resizeCanvas.bind(this));
         this.canvasResizeObserver.observe(this.canvas);
