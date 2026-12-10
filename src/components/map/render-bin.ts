@@ -1,7 +1,6 @@
 import type { MapNodeId, MapService, RoadType } from "../../map-service/map-service";
-import type { Matrix3x2 } from "../../math/matrix3x2";
-import { rect, rectExpand, rectHeight, rectWidth, type Rectangle } from "../../math/rectangle";
-import { vec2, vec2Add, vec2Ceil, vec2Floor, vec2Length, vec2Sub, vec2ToString } from "../../math/vector2";
+import { rect, rectExpand, type Rectangle } from "../../math/rectangle";
+import { vec2, vec2Add, vec2Ceil, vec2Floor, vec2Length, vec2Sub } from "../../math/vector2";
 import type { MapRendererModel } from "./map-renderer-model";
 
 export const ROAD_WIDTH = 5;
@@ -167,7 +166,7 @@ export class RenderBin {
         theme: string,
         bitmapSize: number | null,
         reuseBitmap: boolean,
-        state: MapRendererModel
+        state: MapRendererModel,
     ) {
         if (!this.isValid) {
             this.buildGeometry(ms);
@@ -228,7 +227,7 @@ export class RenderBin {
     }
 
     private drawRoads(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, theme: string) {
-        ctx.miterLimit = Math.SQRT2;
+        ctx.miterLimit = Math.SQRT2 + 0.0001;
         ctx.lineCap = "butt";
         ctx.lineJoin = "miter";
 

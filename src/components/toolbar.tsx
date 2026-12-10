@@ -3,15 +3,15 @@ import type { Vector2 } from "../math/vector2";
 import { useTranslation } from "react-i18next";
 import { Settings } from "./settings";
 
-export function Toolbar({ position }: { position: Signal<Vector2> }) {
+export function Toolbar({ mousePosition }: { mousePosition: Signal<Vector2> }) {
     const { t } = useTranslation();
 
     return (
         <footer class="toolbar">
             <output class="coordinates">
                 {t("COORDINATES", {
-                    x: position.value.x,
-                    z: position.value.y,
+                    x: mousePosition.value.x,
+                    z: mousePosition.value.y,
                     maximumFractionDigits: 2,
                     useGrouping: "min2",
                 })}

@@ -4,12 +4,12 @@ import { Toolbar } from "./components/toolbar";
 import { vec2 } from "./math/vector2";
 
 export default function MapScreen() {
-    const pos = useSignal(vec2(0, 0));
+    const mousePosition = useSignal(vec2(0, 0));
 
     return (
         <div class="app">
-            <Map position={pos} />
-            <Toolbar position={pos} />
+            <Map mousePosition={mousePosition} />
+            <Toolbar mousePosition={mousePosition} />
         </div>
     );
 }

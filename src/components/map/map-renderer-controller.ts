@@ -6,15 +6,22 @@ export class MapRendererController {
     private readonly canvas: HTMLCanvasElement;
     private readonly model: MapRendererModel;
     private readonly update: (zoomChanged?: boolean) => void;
+    private readonly onMousePositionChange: (mousePosition: Vector2) => void;
 
     private panning = false;
     private panFirstMouse: Vector2 = vec2(0, 0);
     private panFirstPan: Vector2 = vec2(0, 0);
 
-    constructor(canvas: HTMLCanvasElement, state: MapRendererModel, update: (zoomChanged?: boolean) => void) {
+    constructor(
+        canvas: HTMLCanvasElement,
+        state: MapRendererModel,
+        update: (zoomChanged?: boolean) => void,
+        onMousePositionChange: (mousePosition: Vector2) => void,
+    ) {
         this.canvas = canvas;
         this.model = state;
         this.update = update;
+        this.onMousePositionChange = onMousePositionChange;
     }
 
     connect(signal: AbortSignal) {
@@ -50,6 +57,10 @@ export class MapRendererController {
             this.model.updateMatrices();
             this.update();
         }
+
+        const { left, top } = this.canvas.getBoundingClientRect();
+        const mousePosition = this.model.toWorld(vec2(evt.clientX - left, evt.clientY - top));
+        this.onMousePositionChange(mousePosition);
     }
 
     private wheel(evt: WheelEvent) {

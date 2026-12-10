@@ -16,7 +16,6 @@ export class MapRenderer {
     private readonly controller: MapRendererController;
     private readonly canvas: HTMLCanvasElement;
     private readonly abortController: AbortController;
-    private readonly onPositionChange: (center: Vector2) => void;
 
     private width: number;
     private height: number;
@@ -34,14 +33,17 @@ export class MapRenderer {
         this.resizeCanvas();
     };
 
-    constructor(canvas: HTMLCanvasElement, mapService: MapService, onPositionChange: (center: Vector2) => void) {
-        this.onPositionChange = onPositionChange;
+    constructor(
+        canvas: HTMLCanvasElement,
+        mapService: MapService,
+        onMousePositionChange: (mousePosition: Vector2) => void,
+    ) {
         this.abortController = new AbortController();
         this.canvas = canvas;
         this.width = canvas.clientWidth;
         this.height = canvas.clientHeight;
         this.state = new MapRendererModel(mapService);
-        this.controller = new MapRendererController(canvas, this.state, this.update.bind(this));
+        this.controller = new MapRendererController(canvas, this.state, this.update.bind(this), onMousePositionChange);
         this.controller.connect(this.abortController.signal);
         this.canvasResizeObserver = new ResizeObserver(this.resizeCanvas.bind(this));
         this.canvasResizeObserver.observe(this.canvas);
@@ -112,9 +114,7 @@ export class MapRenderer {
             }, ZOOM_BITMAP_DEBOUNCE_MS);
         }
 
-        const center = this.state.toWorld(vec2(this.width / 2, this.height / 2));
         this.requestRender();
-        this.onPositionChange(center);
     }
 
     private resizeGrid() {
