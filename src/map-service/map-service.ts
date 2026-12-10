@@ -37,6 +37,7 @@ export class MapService {
     nodes = new Map<MapNodeId, MapNode>();
     edges = new Map<EdgeId, Edge>();
     roads = new Map<RoadId, Road>();
+    worlds = new Set<string>();
     edgeTree: MapTree<EdgeId>;
     ws: WebSocket;
 
@@ -46,6 +47,7 @@ export class MapService {
         }
         for (const [id, node] of Object.entries(jsonData.nodes)) {
             this.nodes.set(id, { id: id, adjacent: [], ...node });
+            this.worlds.add(node.world);
         }
         const edges = [];
         for (const [id, edge] of Object.entries(jsonData.edges)) {

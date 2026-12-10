@@ -189,7 +189,7 @@ export class MapRenderer {
                     entry = new RenderBin(xIndex, yIndex, this.gridSideLength);
                     this.grid[y][x] = entry;
                 }
-                entry.render(ctx, this.state.service, this.theme, bitmapSize, zooming);
+                entry.render(ctx, this.state.service, this.theme, bitmapSize, zooming, this.state);
                 x = (x + 1) % this.gridWidth;
             }
             y = (y + 1) % this.gridHeight;

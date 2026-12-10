@@ -16,6 +16,10 @@ export function Toolbar({ position }: { position: Signal<Vector2> }) {
                     useGrouping: "min2",
                 })}
             </output>
+            <select>
+                <option>world1</option>
+                <option>world2</option>
+            </select>
             <Settings />
         </footer>
     );

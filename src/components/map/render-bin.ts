@@ -1,5 +1,8 @@
 import type { MapNodeId, MapService, RoadType } from "../../map-service/map-service";
-import { rect, rectExpand, type Rectangle } from "../../math/rectangle";
+import type { Matrix3x2 } from "../../math/matrix3x2";
+import { rect, rectExpand, rectHeight, rectWidth, type Rectangle } from "../../math/rectangle";
+import { vec2, vec2Add, vec2Ceil, vec2Floor, vec2Length, vec2Sub, vec2ToString } from "../../math/vector2";
+import type { MapRendererModel } from "./map-renderer-model";
 
 export const ROAD_WIDTH = 5;
 
@@ -79,6 +82,11 @@ export class RenderBin {
         for (const { entry } of ms.edgeTree.search(this.searchBounds)) {
             const edge = ms.edges.get(entry)!;
             const road = ms.roads.get(edge.road)!;
+
+            if (road.type === "duong-warp") {
+                continue;
+            }
+
             let neighbors = roads.get(road.type);
 
             if (!neighbors) {
@@ -102,6 +110,7 @@ export class RenderBin {
         for (const [originalType, neighbors] of roads.entries()) {
             const degrees = new Map([...neighbors].map(([id, next]) => [id, next.size]));
             const type = roadTypesOrder.includes(originalType) ? originalType : "unknown";
+
             let path = paths.get(type);
             if (path === undefined) {
                 path = new Path2D();
@@ -158,6 +167,7 @@ export class RenderBin {
         theme: string,
         bitmapSize: number | null,
         reuseBitmap: boolean,
+        state: MapRendererModel
     ) {
         if (!this.isValid) {
             this.buildGeometry(ms);
@@ -167,29 +177,33 @@ export class RenderBin {
             return;
         }
 
-        const { left, top, right, bottom } = this.bounds;
+        const bounds = this.bounds;
+
+        const screenSpace = state.toScreen(vec2(bounds.left, bounds.top));
+        const roundedScreenTopLeft = vec2Floor(screenSpace);
+        const topLeft = state.toWorld(roundedScreenTopLeft);
+        const screenSizeVec = state.toScreen(vec2(this.length, this.length));
+        const screenRectBottomRight = vec2Add(screenSpace, screenSizeVec);
+        const roundedScreenBottomRight = vec2Ceil(screenRectBottomRight);
+        const lengthVec = vec2Sub(roundedScreenBottomRight, roundedScreenTopLeft);
+        const length = vec2Length(state.toWorld(lengthVec)) * Math.SQRT1_2;
         let bitmap = reuseBitmap ? this.buffer : null;
         if (!bitmap && bitmapSize !== null) {
             bitmap = this.getBitmap(theme, bitmapSize);
         }
 
+        ctx.strokeStyle = "magenta";
+        ctx.strokeRect(topLeft.x, topLeft.y, length, length);
+
         if (bitmap) {
-            ctx.drawImage(bitmap, left, top, this.length, this.length);
+            ctx.drawImage(bitmap, topLeft.x, topLeft.y, length, length);
             return;
         }
 
-        const transform = ctx.getTransform();
-        // Clip adjacent tiles at shared device pixel edges to avoid seams from fractional clips.
-        const x = Math.round(left * transform.a + transform.e);
-        const y = Math.round(top * transform.d + transform.f);
-        const width = Math.round(right * transform.a + transform.e) - x;
-        const height = Math.round(bottom * transform.d + transform.f) - y;
         const clip = new Path2D();
-        clip.rect(x, y, width, height);
+        clip.rect(topLeft.x, topLeft.y, length, length);
         ctx.save();
-        ctx.resetTransform();
         ctx.clip(clip);
-        ctx.setTransform(transform);
         this.drawRoads(ctx, theme);
         ctx.restore();
     }
