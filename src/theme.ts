@@ -20,11 +20,7 @@ systemPreference.addEventListener("change", (event) => {
 });
 
 function applyTheme(value: ThemePreference) {
-    if (value === "system") {
-        document.documentElement.style.removeProperty("color-scheme");
-    } else {
-        document.documentElement.style.colorScheme = value;
-    }
+    document.documentElement.dataset.theme = value;
 }
 
 applyTheme(theme.value);

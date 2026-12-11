@@ -32,6 +32,15 @@
     -webkit-text-size-adjust: 100%;
 }
 
+/* Keep overrides in CSS so production light-dark() fallbacks follow the selected theme. */
+:root[data-theme="light"] {
+    color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+}
+
 body {
     margin: 0;
 }
